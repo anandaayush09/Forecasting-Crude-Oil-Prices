@@ -33,3 +33,31 @@ unanswerable:
   - {id: 106, split: test, q: "How do I change a flat tire on a bicycle?"}
   - {id: 107, split: test, q: "Explain quantum entanglement in simple words."}
   - {id: 108, split: test, q: "What is the best programming language for game development?"}
+
+# Version 2 (ADR 0012). All questions above are development questions for version 2, because their test half was
+# already run once for ADR 0011. The questions below are new, written before any embedding was computed, and are
+# the version 2 test set: run once.
+questions_v2:
+  - {id: 301, q: "Which git tag marks protocol v2?", expected: [docs/adr/0010-foundation-model-live-track-and-protocol-v2.md, docs/adr/0003-protocol-v1-freeze.md, live/README.md, configs/protocol_v2.yaml]}
+  - {id: 302, q: "Which study found no gain from OVX and how does its design differ?", expected: [README.md]}
+  - {id: 303, q: "Which estimation window sizes were checked in the window sensitivity?", expected: [docs/adr/0003-protocol-v1-freeze.md, configs/protocol.yaml, README.md]}
+  - {id: 304, q: "What happens if a live forecast is written twice for the same origin?", expected: [live/README.md]}
+  - {id: 305, q: "What publication lag is assumed for CPI?", expected: [configs/data.yaml, README.md]}
+  - {id: 306, q: "Which companion series does the pooled panel use besides Brent and WTI?", expected: [docs/adr/0004-deep-learning-addendum.md]}
+  - {id: 307, q: "On which data were the hyperparameters of the tuned architectures chosen?", expected: [docs/adr/0007-deep-learning-architectures-tuned.md]}
+  - {id: 308, q: "How many scored origins does the foundation-model claim need?", expected: [docs/adr/0010-foundation-model-live-track-and-protocol-v2.md, configs/protocol_v2.yaml]}
+  - {id: 309, q: "How is the VOLARE file identified so a later download cannot be used by mistake?", expected: [docs/adr/0009-intraday-realised-volatility-inputs-for-wti.md]}
+  - {id: 310, q: "What did the weekly refit check show compared with monthly refits?", expected: [README.md]}
+  - {id: 311, q: "Which loss is used to train the deep residual models?", expected: [docs/adr/0004-deep-learning-addendum.md]}
+  - {id: 312, q: "How are the gold questions of the research assistant split and used?", expected: [docs/adr/0011-local-research-assistant.md]}
+unanswerable_v2:
+  - {id: 401, q: "What is the current price of Brent crude oil?"}
+  - {id: 402, q: "How do I install CUDA drivers on Windows?"}
+  - {id: 403, q: "Who won the football world cup in 2022?"}
+  - {id: 404, q: "Explain the Black-Scholes formula."}
+  - {id: 405, q: "Which broker offers the cheapest oil futures trading?"}
+  - {id: 406, q: "What is the recipe for chicken curry?"}
+  - {id: 407, q: "What is the weather in Mumbai today?"}
+  - {id: 408, q: "How do I write a cover letter for a software job?"}
+  - {id: 409, q: "What was the closing price of the S&P 500 yesterday?"}
+  - {id: 410, q: "What is the average salary of a data scientist in India?"}
