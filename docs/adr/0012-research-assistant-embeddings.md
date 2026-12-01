@@ -19,6 +19,23 @@ ADR 0011 built a TF-IDF assistant. On its test questions the right file was in t
 
 The embedding assistant is adopted only if, on the new test questions, its mean reciprocal rank is at least that of TF-IDF run on the same questions and it refuses at least 7 of the 10 unanswerable ones. Otherwise TF-IDF stays the default and the result is reported. With 12 and 10 questions this decides usability, not a precise quality.
 
+## Outcome (2026-12-01)
+
+The 12 answerable and 10 unanswerable test questions were run once with the method and threshold fixed on the development questions (`results/tables/assistant_v2_test.csv`, development in `assistant_v2_dev.csv`).
+
+| split | method | recall at 1 | recall at 3 | recall at 5 | mean reciprocal rank |
+|---|---|---|---|---|---|
+| development (20 answerable) | TF-IDF | 0.55 | 0.75 | 0.90 | 0.662 |
+| development | dense | 0.50 | 0.80 | 0.90 | 0.639 |
+| development | hybrid | 0.55 | 0.75 | 0.85 | 0.664 |
+| test (12 answerable) | TF-IDF | 0.50 | 0.83 | 0.83 | 0.639 |
+| test | dense | 0.42 | 0.75 | 0.75 | 0.569 |
+| test | hybrid | 0.67 | 0.92 | 0.92 | 0.750 |
+
+The success criterion is met. Hybrid retrieval has a mean reciprocal rank of 0.750 against 0.639 for TF-IDF on the same test questions, and at the threshold of 0.3331 it refuses 7 of the 10 unanswerable test questions, the minimum the criterion asked for. It answers all 12 answerable ones. Hybrid is now the default of `experiments/ask.py`, with a fallback to TF-IDF when the embedding model is not in the local cache.
+
+Limits. Dense retrieval alone was worse than TF-IDF on both splits, so the gain comes from combining the two and not from the embeddings by themselves, and the development difference between the three methods (0.639 to 0.664) is within noise for 20 questions. The refusal still fails on the hardest off-topic questions: the three it answered ask for a current Brent price, a futures broker and an S&P 500 close, which are close to the subject of the documents. The criterion is met exactly at its minimum, and 12 and 10 questions are small samples, so the numbers say that the tool is usable, not how good it is. One answerable test question (the weekly refit check) was not found in the top 5.
+
 ## Guards
 
 - Read-only, public files only, deterministic ranking for a given cache (tests as in ADR 0011, with a fake encoder so no model is needed in CI).

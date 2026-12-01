@@ -1,0 +1,4 @@
+method,n_answerable,recall_at_1,recall_at_3,recall_at_5,mrr,answered_share_of_answerable,refused_share_of_unanswerable,n_unanswerable,chosen,min_score
+tfidf,12,0.5,0.8333333333333334,0.8333333333333334,0.6388888888888888,,,10,False,0.3331
+dense,12,0.4166666666666667,0.75,0.75,0.5694444444444444,,,10,False,0.3331
+hybrid,12,0.6666666666666666,0.9166666666666666,0.9166666666666666,0.75,1.0,0.7,10,True,0.3331

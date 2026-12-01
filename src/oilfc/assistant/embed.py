@@ -23,13 +23,17 @@ class MiniLMEncoder:
 
     revision = REVISION
 
-    def __init__(self, repo: str = MODEL, revision: str = REVISION):
+    def __init__(self, repo: str = MODEL, revision: str = REVISION, local_only: bool = False):
         import torch
         from transformers import AutoModel, AutoTokenizer
 
         self._torch = torch
-        self.tok = AutoTokenizer.from_pretrained(repo, revision=revision)
-        self.model = AutoModel.from_pretrained(repo, revision=revision).eval()
+        self.tok = AutoTokenizer.from_pretrained(
+            repo, revision=revision, local_files_only=local_only
+        )
+        self.model = AutoModel.from_pretrained(
+            repo, revision=revision, local_files_only=local_only
+        ).eval()
 
     def encode(self, texts: list[str], batch: int = 32) -> np.ndarray:
         torch, out = self._torch, []
