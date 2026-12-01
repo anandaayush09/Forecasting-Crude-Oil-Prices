@@ -68,3 +68,13 @@ def test_the_gold_questions_exist_and_point_to_real_files():
     assert sum(g["split"] == "dev" for g in gold) == 10
     for g in gold:
         assert all((ROOT / f).is_file() for f in g["expected"]), g["id"]
+
+
+def test_the_version_2_gold_questions_exist_and_do_not_overlap_version_1():
+    gold = yaml.safe_load((ROOT / "docs" / "assistant_gold.yaml").read_text())
+    v1 = {g["q"] for g in gold["questions"] + gold["unanswerable"]}
+    v2 = gold["questions_v2"] + gold["unanswerable_v2"]
+    assert len(gold["questions_v2"]) == 12 and len(gold["unanswerable_v2"]) == 10
+    assert not v1 & {g["q"] for g in v2}
+    for g in gold["questions_v2"]:
+        assert all((ROOT / f).is_file() for f in g["expected"]), g["id"]

@@ -468,6 +468,24 @@ def assistant_summary() -> str:
     return title + nl + nl + md(d[cols]) + nl
 
 
+def assistant_v2_summary() -> str:
+    """Research assistant v2 (ADR 0012): TF-IDF, dense and hybrid retrieval on development and test questions."""
+    files = {"development": T / "assistant_v2_dev.csv", "test": T / "assistant_v2_test.csv"}
+    if not all(f.exists() for f in files.values()):
+        return ""
+    nl = chr(10)
+    d = pd.concat([pd.read_csv(f).assign(split=k) for k, f in files.items()])
+    d = d[
+        ["split", "method", "n_answerable", "recall_at_1", "recall_at_3", "recall_at_5", "mrr"]
+    ].round(3)
+    ref = pd.concat([pd.read_csv(f).assign(split=k) for k, f in files.items()])
+    ref = ref[ref["chosen"]][
+        ["split", "method", "min_score", "n_unanswerable", "refused_share_of_unanswerable"]
+    ].round(3)
+    title = "**Research assistant v2 (ADR 0012): retrieval quality by method, and the refusal of the chosen method**"
+    return title + nl + nl + md(d.set_index("split")) + nl + nl + md(ref.set_index("split")) + nl
+
+
 def pooled_summary() -> str:
     """Stage B pooled nets (ADR 0004 amendment): against their per-asset versions and the headline."""
     f = T / "dl_pooled.csv"
@@ -561,6 +579,7 @@ def main():
     parts.append(pooled_summary())
     parts.append(intraday_summary())
     parts.append(assistant_summary())
+    parts.append(assistant_v2_summary())
     parts.append(holdout_summary())
     (T / "SUMMARY.md").write_text("\n".join(x for x in parts if x), encoding="utf-8")
     print("wrote", T / "SUMMARY.md")
