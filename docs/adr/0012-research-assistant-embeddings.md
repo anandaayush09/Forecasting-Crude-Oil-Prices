@@ -28,3 +28,4 @@ The embedding assistant is adopted only if, on the new test questions, its mean 
 
 - The default stays TF-IDF until the criterion is met, so the tool works without a download.
 - A null is acceptable and is reported. Generation with a language model remains a separate note.
+- 2026-12-01, settings fixed on the development questions before the test run: MRR on the 20 version 1 answerable questions was 0.662 for TF-IDF, 0.639 for dense and 0.664 for hybrid, a spread that 20 questions cannot distinguish from noise. Hybrid was chosen by the rule (highest mean reciprocal rank). The refusal threshold is 0.3331 on the dense cosine of the top passage: it answers all 20 answerable and refuses all 8 unanswerable development questions. Settings are in `docs/assistant_v2_settings.json`.
