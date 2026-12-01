@@ -486,6 +486,24 @@ def assistant_v2_summary() -> str:
     return title + nl + nl + md(d.set_index("split")) + nl + nl + md(ref.set_index("split")) + nl
 
 
+def replication_summary() -> str:
+    """Replication on EUR per USD with EVZ (ADR 0013): gain of the headline over each comparator and Holm p."""
+    f = T / "replication_eur.csv"
+    if not f.exists():
+        return ""
+    nl = chr(10)
+    d = pd.read_csv(f)
+    cols = {}
+    for b in d["benchmark"].unique():
+        x = d[d["benchmark"] == b].set_index("horizon")
+        cols[f"vs {b} gain %"] = x["gain_pct"].round(1)
+        cols[f"vs {b} Holm p"] = x["dm_p_holm"].round(3)
+    t = pd.DataFrame(cols)
+    t.index = [f"{h}d (n = {int(d[d['horizon'] == h]['n'].iloc[0])})" for h in t.index]
+    title = "**Replication on EUR per USD with EVZ (ADR 0013): QLIKE gain of the headline design over each comparator (> 0: better), Holm p over 15 tests**"
+    return title + nl + nl + md(t) + nl
+
+
 def pooled_summary() -> str:
     """Stage B pooled nets (ADR 0004 amendment): against their per-asset versions and the headline."""
     f = T / "dl_pooled.csv"
@@ -580,6 +598,7 @@ def main():
     parts.append(intraday_summary())
     parts.append(assistant_summary())
     parts.append(assistant_v2_summary())
+    parts.append(replication_summary())
     parts.append(holdout_summary())
     (T / "SUMMARY.md").write_text("\n".join(x for x in parts if x), encoding="utf-8")
     print("wrote", T / "SUMMARY.md")

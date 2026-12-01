@@ -616,6 +616,14 @@ Sample A: no futures, test 2012-01 to 2025-06. Sample B: futures included, test 
 | development | hybrid | 0.333 | 8 | 1.0 |
 | test | hybrid | 0.333 | 10 | 0.7 |
 
+**Replication on EUR per USD with EVZ (ADR 0013): QLIKE gain of the headline design over each comparator (> 0: better), Holm p over 15 tests**
+
+|  | vs naive gain % | vs naive Holm p | vs har_bc gain % | vs har_bc Holm p | vs lhar_bc gain % | vs lhar_bc Holm p | vs garch_t gain % | vs garch_t Holm p | vs gjr_t gain % | vs gjr_t Holm p |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 5d (n = 3268) | 16.3 | 0.005 | 8.6 | 0.034 | 8.1 | 0.037 | 8.0 | 0.045 | 7.9 | 0.046 |
+| 22d (n = 3268) | 33.2 | 0.008 | 11.5 | 0.336 | 9.3 | 0.535 | 11.8 | 0.336 | 11.0 | 0.364 |
+| 66d (n = 3268) | 40.7 | 0.107 | 1.7 | 1.0 | -1.8 | 1.0 | -0.1 | 1.0 | -1.8 | 1.0 |
+
 **Clean holdout, run once (origins from 2025-07-01, data to 2026-11-17): QLIKE gain of the headline over each comparator (> 0: headline better), two-sided Diebold-Mariano p. smallest Holm p over 30 tests: 1.00**
 
 | cell | n | vs naive gain % | vs naive p (two-sided) | vs har_bc gain % | vs har_bc p (two-sided) | vs lhar_bc gain % | vs lhar_bc p (two-sided) | vs garch_t gain % | vs garch_t p (two-sided) | vs gjr_t gain % | vs gjr_t p (two-sided) |
