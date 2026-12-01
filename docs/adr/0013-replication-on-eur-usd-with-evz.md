@@ -27,3 +27,17 @@ The headline (`lhar_ovx_bc_lag1`) was refined after the development results for 
 
 - Every cell is reported, including failures.
 - Departures from this note are recorded as dated amendments here.
+
+## Outcome (2026-12-01)
+
+The run was made once (`results/tables/replication_eur.csv`). Each cell has 3,268 origins, because the end of the EVZ series (2025-03-11) limits the test origins at every horizon.
+
+| horizon | naive | HAR | leverage HAR | GARCH-t | GJR-t |
+|---|---|---|---|---|---|
+| 5 days | +16.3% (Holm p 0.005) | +8.6% (0.034) | +8.1% (0.037) | +8.0% (0.045) | +7.9% (0.046) |
+| 22 days | +33.2% (0.008) | +11.5% (0.34) | +9.3% (0.54) | +11.8% (0.34) | +11.0% (0.36) |
+| 66 days | +40.7% (0.11) | +1.7% (1.0) | -1.8% (1.0) | -0.1% (1.0) | -1.8% (1.0) |
+
+The 5-day rule is met: the headline has a lower QLIKE than all five comparators and every Holm-adjusted p-value is below 0.05. The margins are thin, with four of the five Holm p-values between 0.034 and 0.046 after correcting over 15 tests. The pattern matches Brent and WTI: a clear gain over naive at every horizon up to 22 days, gains over the other four benchmarks at 5 days only, nothing beyond naive at 66 days (and there not significant after Holm). The 22 and 66-day cells carried no claim.
+
+Reading: the design, an OLS regression of log volatility on HAR terms, leverage terms and the previous day's implied-volatility index, with the variance correction and strict timing, transfers to a currency series with a different implied-volatility index and nothing re-tuned. This supports the design as a method. It does not add evidence about oil, because the series was chosen after the oil results were seen and EVZ behaves differently from OVX.
