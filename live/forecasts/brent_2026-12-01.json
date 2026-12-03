@@ -1,0 +1,39 @@
+{
+ "content": {
+  "asset": "brent",
+  "code_version": "872982a8110526342d882bffed5a30d14e436da2",
+  "horizons": {
+   "22": {
+    "garch_t": 0.55772891,
+    "gjr_t": 0.5660866,
+    "har_bc": 0.62400168,
+    "lhar_bc": 0.62031538,
+    "lhar_ovx_bc_lag1": 0.45475459,
+    "naive": 0.77440293
+   },
+   "5": {
+    "garch_t": 0.55788017,
+    "gjr_t": 0.56769168,
+    "har_bc": 0.62615476,
+    "lhar_bc": 0.60840117,
+    "lhar_ovx_bc_lag1": 0.46887297,
+    "naive": 0.77440293
+   },
+   "66": {
+    "garch_t": 0.55532784,
+    "gjr_t": 0.55826912,
+    "har_bc": 0.59474497,
+    "lhar_bc": 0.58341667,
+    "lhar_ovx_bc_lag1": 0.43864342,
+    "naive": 0.77440293
+   }
+  },
+  "n_returns": 9141,
+  "origin_date": "2026-12-01",
+  "ovx_date_used": "2026-11-30",
+  "ovx_value_used": 43.45,
+  "run_utc": "2026-12-03T20:25:51Z",
+  "spec_version": "1"
+ },
+ "sha256": "a170f473dc03cbe6fc407804fc849382c910f8322fe56982ba0c8277d72a4822"
+}

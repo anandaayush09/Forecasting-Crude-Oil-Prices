@@ -1,0 +1,39 @@
+{
+ "content": {
+  "asset": "wti",
+  "code_version": "872982a8110526342d882bffed5a30d14e436da2",
+  "horizons": {
+   "22": {
+    "garch_t": 0.5112843,
+    "gjr_t": 0.5175967,
+    "har_bc": 0.52650185,
+    "lhar_bc": 0.51660525,
+    "lhar_ovx_bc_lag1": 0.41023815,
+    "naive": 0.54598515
+   },
+   "5": {
+    "garch_t": 0.51119997,
+    "gjr_t": 0.51929427,
+    "har_bc": 0.53025673,
+    "lhar_bc": 0.51631252,
+    "lhar_ovx_bc_lag1": 0.41892115,
+    "naive": 0.54598515
+   },
+   "66": {
+    "garch_t": 0.50831917,
+    "gjr_t": 0.50988328,
+    "har_bc": 0.53363279,
+    "lhar_bc": 0.51916873,
+    "lhar_ovx_bc_lag1": 0.42352923,
+    "naive": 0.54598515
+   }
+  },
+  "n_returns": 8447,
+  "origin_date": "2026-12-01",
+  "ovx_date_used": "2026-11-30",
+  "ovx_value_used": 43.45,
+  "run_utc": "2026-12-03T20:25:51Z",
+  "spec_version": "1"
+ },
+ "sha256": "84f19d41aac055e501245d8eb2223b9c4a55d9c1e4f630d44a294af9ca06f186"
+}
