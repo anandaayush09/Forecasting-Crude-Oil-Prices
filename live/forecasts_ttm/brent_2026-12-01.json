@@ -1,0 +1,45 @@
+{
+ "content": {
+  "asset": "brent",
+  "code_version": "0187ef78a1059ff69261cdc3cb4c5a0d6f4c165e",
+  "headline_record": {
+   "file": "brent_2026-12-01.json",
+   "sha256": "a170f473dc03cbe6fc407804fc849382c910f8322fe56982ba0c8277d72a4822"
+  },
+  "horizons": {
+   "22": {
+    "headline": 0.45475459,
+    "ttm": 0.63762932,
+    "ttm_headline_mean": 0.53848385
+   },
+   "5": {
+    "headline": 0.46887297,
+    "ttm": 0.44654667,
+    "ttm_headline_mean": 0.45757367
+   },
+   "66": {
+    "headline": 0.43864342,
+    "ttm": 0.56206044,
+    "ttm_headline_mean": 0.49653209
+   }
+  },
+  "model": {
+   "branch": "512-96-ft-r2.1",
+   "context": 512,
+   "mode": "zero_shot",
+   "repo": "ibm-granite/granite-timeseries-ttm-r2",
+   "revision": "3442406f106122f414a11f72b4ebfe4878bec89d"
+  },
+  "n_returns": 9141,
+  "origin_date": "2026-12-01",
+  "run_utc": "2026-12-03T20:26:48Z",
+  "spec_version": "ttm-1",
+  "versions": {
+   "granite-tsfm": "0.3.12",
+   "numpy": "2.4.6",
+   "torch": "2.11.0+cpu",
+   "transformers": "5.25.1"
+  }
+ },
+ "sha256": "04d284808c63f0e1e0f9fde0a74a182bc8809190c701585b940e62269c32b36a"
+}
