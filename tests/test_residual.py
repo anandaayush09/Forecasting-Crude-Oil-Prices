@@ -153,3 +153,41 @@ def test_refit_every_below_one_is_rejected():
         residual_forecast(
             X, y, _splits(X), ["x"], ["x", "z"], lambda: Ridge(), residual_refit_every=0
         )
+
+
+def test_the_new_options_are_off_by_default_and_change_nothing_when_set_to_their_defaults():
+    X, y = _data(signal=True)
+    splits = _splits(X)
+    a = residual_forecast(X, y, splits, ["x"], ["x", "z"], lambda: Ridge(alpha=1.0))
+    b = residual_forecast(
+        X, y, splits, ["x"], ["x", "z"], lambda: Ridge(alpha=1.0), purge=0, alpha_loss="mse"
+    )
+    pd.testing.assert_frame_equal(a, b, check_exact=True)
+
+
+def test_purge_removes_the_last_rows_of_the_fit_part_before_the_validation_block():
+    X, y = _data(signal=True)
+    splits = _splits(X)[:1]
+    sizes = {}
+
+    class Recorder(Ridge):
+        def fit(self, X, y, **kw):
+            sizes.setdefault("n", []).append(len(X))
+            return super().fit(X, y, **kw)
+
+    residual_forecast(X, y, splits, ["x"], ["x", "z"], Recorder)
+    residual_forecast(X, y, splits, ["x"], ["x", "z"], Recorder, purge=22)
+    first_plain, _, first_purged, _ = sizes["n"]  # each call fits the fit part, then all rows
+    assert first_plain - first_purged == 22
+
+
+def test_qlike_alpha_loss_runs_and_rejects_unknown_names():
+    X, y = _data(signal=True)
+    out = residual_forecast(
+        X, y, _splits(X), ["x"], ["x", "z"], lambda: Ridge(alpha=1.0), alpha_loss="qlike"
+    ).dropna()
+    assert out["alpha"].between(0, 1).all()
+    with pytest.raises(ValueError, match="alpha_loss"):
+        residual_forecast(
+            X, y, _splits(X), ["x"], ["x", "z"], lambda: Ridge(alpha=1.0), alpha_loss="mae"
+        )

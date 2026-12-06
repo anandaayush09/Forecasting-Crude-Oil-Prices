@@ -181,3 +181,23 @@ def test_leverage_design_is_the_rolling_mean_of_the_negative_part_and_causal():
     future = r.copy()
     future.iloc[4:] = -0.5
     assert np.allclose(leverage_design(future, (1, 3)).iloc[3], d.iloc[3])
+
+
+def test_clip_to_train_range_is_off_by_default_and_bounds_a_wild_extrapolation():
+    from oilfc.models.baselines.vol import forecast_log_linear
+
+    n = 300
+    idx = pd.bdate_range("2020-01-01", periods=n)
+    rng = np.random.default_rng(1)
+    x = rng.normal(size=n)
+    y = pd.Series(0.5 * x + rng.normal(0, 0.05, n), index=idx)
+    X = pd.DataFrame({"x": x}, index=idx)
+    X.iloc[-1, 0] = 40.0  # an extreme test input far outside the training range
+    splits = [(np.arange(0, 250), np.arange(250, n))]
+    plain = forecast_log_linear(X, y, splits, ["x"])
+    default_off = forecast_log_linear(X, y, splits, ["x"], clip_to_train_range=False)
+    clipped = forecast_log_linear(X, y, splits, ["x"], clip_to_train_range=True)
+    pd.testing.assert_series_equal(plain, default_off, check_exact=True)
+    assert plain.iloc[-1] > 10 and clipped.iloc[-1] == y.iloc[:250].max()
+    inside = clipped.iloc[250:-1].dropna()
+    assert (inside >= y.iloc[:250].min()).all() and (inside <= y.iloc[:250].max()).all()

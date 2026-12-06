@@ -59,7 +59,12 @@ def leverage_design(returns: pd.Series, windows=(1, 5, 22)) -> pd.DataFrame:
 
 
 def forecast_log_linear(
-    X: pd.DataFrame, y_log: pd.Series, splits, cols: list[str], variance_correction: bool = False
+    X: pd.DataFrame,
+    y_log: pd.Series,
+    splits,
+    cols: list[str],
+    variance_correction: bool = False,
+    clip_to_train_range: bool = False,
 ) -> pd.Series:
     """For each (train, test) split, fit OLS with intercept of y_log on X[cols] and predict the test rows.
 
@@ -70,6 +75,11 @@ def forecast_log_linear(
     A log-volatility regression predicts the *median* volatility; QLIKE compares variances, whose
     best forecast is E[vol**2] = exp(2 * mean + 2 * s2) under log-normal errors, so the volatility
     forecast should be exp(pred + s2). Uses training rows only.
+
+    clip_to_train_range: clip the regression prediction (before s2 is added) to the range of y_log in
+    the training rows. Off by default, because every committed table and the live forecasts use the
+    unclipped model. With a short rolling window the regression extrapolates, and a forecast far below
+    anything seen in training dominates the QLIKE mean (B-014).
     """
     out = pd.Series(np.nan, index=X.index)
     for train, test in splits:
@@ -81,6 +91,9 @@ def forecast_log_linear(
         test_x = X.iloc[test][cols]
         ok = test_x.notna().all(axis=1).to_numpy()
         pred = np.full(len(test_x), np.nan)
-        pred[ok] = np.column_stack([np.ones(ok.sum()), test_x[ok].to_numpy()]) @ beta + s2
+        fit_part = np.column_stack([np.ones(ok.sum()), test_x[ok].to_numpy()]) @ beta
+        if clip_to_train_range:
+            fit_part = np.clip(fit_part, data["y"].min(), data["y"].max())
+        pred[ok] = fit_part + s2
         out.iloc[test] = pred
     return out
