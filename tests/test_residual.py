@@ -153,3 +153,71 @@ def test_refit_every_below_one_is_rejected():
         residual_forecast(
             X, y, _splits(X), ["x"], ["x", "z"], lambda: Ridge(), residual_refit_every=0
         )
+
+
+def test_the_new_options_are_off_by_default_and_change_nothing_when_set_to_their_defaults():
+    X, y = _data(signal=True)
+    splits = _splits(X)
+    a = residual_forecast(X, y, splits, ["x"], ["x", "z"], lambda: Ridge(alpha=1.0))
+    b = residual_forecast(
+        X, y, splits, ["x"], ["x", "z"], lambda: Ridge(alpha=1.0), purge=0, alpha_loss="mse"
+    )
+    pd.testing.assert_frame_equal(a, b, check_exact=True)
+
+
+def test_purge_removes_the_last_rows_of_the_fit_part_before_the_validation_block():
+    X, y = _data(signal=True)
+    splits = _splits(X)[:1]
+    sizes = {}
+
+    class Recorder(Ridge):
+        def fit(self, X, y, **kw):
+            sizes.setdefault("n", []).append(len(X))
+            return super().fit(X, y, **kw)
+
+    residual_forecast(X, y, splits, ["x"], ["x", "z"], Recorder)
+    residual_forecast(X, y, splits, ["x"], ["x", "z"], Recorder, purge=22)
+    first_plain, _, first_purged, _ = sizes["n"]  # each call fits the fit part, then all rows
+    assert first_plain - first_purged == 22
+
+
+def test_qlike_alpha_loss_runs_and_rejects_unknown_names():
+    X, y = _data(signal=True)
+    out = residual_forecast(
+        X, y, _splits(X), ["x"], ["x", "z"], lambda: Ridge(alpha=1.0), alpha_loss="qlike"
+    ).dropna()
+    assert out["alpha"].between(0, 1).all()
+    with pytest.raises(ValueError, match="alpha_loss"):
+        residual_forecast(
+            X, y, _splits(X), ["x"], ["x", "z"], lambda: Ridge(alpha=1.0), alpha_loss="mae"
+        )
+
+
+def test_anchor_shift_is_added_to_anchor_and_alpha_zero_gives_the_shifted_benchmark():
+    from oilfc.models.baselines.vol import forecast_log_linear
+
+    X, y = _data(signal=False)
+    splits = _splits(X)
+    bench = forecast_log_linear(X, y, splits, ["x"], variance_correction=True)
+    raw = forecast_log_linear(X, y, splits, ["x"], variance_correction=False)
+    plain = residual_forecast(X, y, splits, ["x"], ["x", "z"], lambda: Ridge(alpha=1.0))
+    shifted = residual_forecast(
+        X, y, splits, ["x"], ["x", "z"], lambda: Ridge(alpha=1.0), anchor_shift=bench - raw
+    ).dropna()
+    # the anchor of the composed forecast is the benchmark itself
+    assert np.allclose(shifted["anchor"], bench.loc[shifted.index])
+    # default behaviour is untouched
+    assert np.allclose(plain["anchor"].dropna(), raw.loc[plain["anchor"].dropna().index])
+    zero = shifted["alpha"] == 0
+    assert zero.any() and np.allclose(shifted.loc[zero, "pred"], bench.loc[shifted.index][zero])
+
+
+def test_a_nan_anchor_shift_counts_as_zero():
+    X, y = _data(signal=False)
+    splits = _splits(X)
+    nan = pd.Series(np.nan, index=X.index)
+    a = residual_forecast(
+        X, y, splits, ["x"], ["x", "z"], lambda: Ridge(alpha=1.0), anchor_shift=nan
+    )
+    b = residual_forecast(X, y, splits, ["x"], ["x", "z"], lambda: Ridge(alpha=1.0))
+    assert np.allclose(a.fillna(0), b.fillna(0))

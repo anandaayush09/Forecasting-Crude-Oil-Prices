@@ -58,3 +58,4 @@ A docstring of `evaluate()` in `src/oilfc/eval/holdout_final.py` called `dm_p` o
 ## Amendments
 
 - 2026-11-27: protocol v2 was accepted with ADR 0010 (`configs/protocol_v2.yaml`). It leaves v1 unchanged, including the primary live success rule, and adds one secondary live track for a foundation model. It is frozen by the tag `protocol-v2-frozen`.
+- 2026-12-07: protocol v3 was accepted with ADR 0014 (`configs/protocol_v3.yaml`). It leaves v1 and v2 unchanged and adds a development-only price study, sensitivity re-runs of the volatility tables and one secondary live price track. It is frozen by the tag `protocol-v3-frozen`.

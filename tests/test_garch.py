@@ -109,3 +109,47 @@ def test_fhs_is_reproducible_and_ignores_returns_after_the_origin():
     changed.iloc[t + 1 :] = 0.2
     other = garch_fhs_var_es(changed, splits, horizons=(5,), taus=(0.05,), simulations=500, seed=1)
     assert other["var_h5_0.05"].iloc[t] == base["var_h5_0.05"].iloc[t]
+
+
+def test_fit_is_degenerate_flags_no_arch_effect_unit_root_and_failed_optimiser():
+    from oilfc.models.baselines.garch import fit_is_degenerate
+
+    good = pd.Series({"alpha[1]": 0.08, "beta[1]": 0.90})
+    assert not fit_is_degenerate(good, converged=True)
+    assert fit_is_degenerate(good, converged=False)
+    assert fit_is_degenerate(pd.Series({"alpha[1]": 0.0, "beta[1]": 0.9976}), converged=True)
+    assert fit_is_degenerate(pd.Series({"alpha[1]": 0.10, "beta[1]": 0.9999}), converged=True)
+    gjr = pd.Series({"alpha[1]": 0.03, "beta[1]": 0.93, "gamma[1]": 0.04})  # persistence 0.98
+    assert not fit_is_degenerate(gjr, converged=True)
+    assert fit_is_degenerate(gjr.where(gjr.index != "gamma[1]", 0.2), converged=True)  # 1.06
+
+
+def test_robust_fit_changes_nothing_when_every_fit_is_valid():
+    r, _ = _simulated()
+    splits = _splits(r)
+    default = garch_forecast(r, splits, h=5)
+    robust = garch_forecast(r, splits, h=5, robust_fit=True)
+    pd.testing.assert_frame_equal(default.drop(columns=[]), robust, check_exact=True)
+    assert robust.attrs["n_degenerate"] == 0
+
+
+def test_robust_fit_reuses_the_last_valid_parameters_and_skips_blocks_before_the_first(monkeypatch):
+    from oilfc.models.baselines import garch as g
+
+    r, _ = _simulated()
+    splits = _splits(r)
+    calls = {"n": 0}
+
+    def fake(params, converged):  # block 1 invalid, block 2 valid, block 3 invalid
+        calls["n"] += 1
+        return calls["n"] != 2
+
+    monkeypatch.setattr(g, "fit_is_degenerate", fake)
+    fc = g.garch_forecast(r, splits, h=5, robust_fit=True)
+    assert fc.attrs["n_degenerate"] == 2
+    b1, b2, b3 = (fc.iloc[t] for _, t in splits)
+    assert b1["sigma1"].isna().all()  # no valid fit yet
+    assert b2["nu"].notna().all() and b3["nu"].notna().all()
+    assert (
+        b3["nu"].nunique() == 1 and b3["nu"].iloc[0] == b2["nu"].iloc[0]
+    )  # block 3 reuses block 2's fit
