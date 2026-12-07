@@ -1,0 +1,110 @@
+# PROTOCOL v3, accepted by Aayush 2026-12-07 together with ADR 0014, before anything in it was run.
+# Frozen by the tag `protocol-v3-frozen`; any later change needs protocol v4 and a dated note in ADR 0003.
+#
+# v3 changes nothing in v1 (configs/protocol.yaml) or v2 (configs/protocol_v2.yaml): the volatility
+# headline, its claim, the holdout record and both live tracks stay as they are. v3 adds (a) a price
+# forecasting study, (b) sensitivity re-runs of the volatility tables with three defects fixed, and
+# (c) a secondary live track for price.
+
+version: 3
+revised: 2026-12-07
+status: accepted
+extends:
+  - {file: protocol.yaml, tag: protocol-frozen, sha256_lf: e670eb5ab5b31464de0c941c873e019a20ab74b1067c37227825abc92de44740}
+  - {file: protocol_v2.yaml, tag: protocol-v2-frozen, sha256_lf: 5b98a66de7d08e29c8e82a838b816c062a509d3530c8ea9058c5163137b91477}
+unchanged: [volatility, risk, design, clean_holdout_start, holdout_rule, inference, live_test, foundation_track]
+
+price_study:
+  status: development_only        # no holdout claim for price, see ADR 0014
+  assets: [brent, wti]            # Brent primary, WTI robustness, never pooled
+  series: eia_spot_daily
+  horizons: [1, 5, 22, 66, 130]   # trading days, point-sampled levels, never monthly averages
+  target: "log(P[t+h] / P[t]); the price forecast is P[t] * exp(forecast)"
+  test_start: 2012-01-01
+  targets_end_before: 2025-07-01  # no training or scored target on or after this date
+  origins: one_common_set_per_asset_and_horizon   # fixed before the run, every model scores every origin
+  gap: horizon                    # as v1
+  benchmarks:
+    primary: no_change            # the last observed close
+    others: [drift, ar_direct, futures_wti]
+    futures_wti: "WTI contract 1 at h=22 and contract 4 at h=66, only while published (to 2024-04-05), on the common origins"
+    direction: [always_up, last_sign]
+  features:                       # all public at t, release lags as in configs/data.yaml
+    used: [log_returns_1_5_22, har_vol, ovx_lag1, vix, t10y2y, usd_broad, crude_stocks_change, gpr_daily, epu_daily]
+    latest_vintage_with_lag: [crude_stocks_change, gpr_daily, epu_daily]
+    excluded: [google_trends, news_text, llm_features, event_dummies, smoothed_regime_states, futures_slope, revised_macro]
+  candidates: [ridge, lgbm, mlp, patch_transformer]   # each a correction on no_change with a shrinkage weight
+  primary_system: ridge_lgbm_mean  # equal-weight mean of the ridge and lgbm price forecasts
+  shrinkage: "weight in [0, 1] per refit, from a past validation block with a purge of h rows; 0 is no_change"
+  refit: {ridge: monthly, lgbm: monthly, deep: yearly}
+  seeds: 5
+  decomposition: >
+    No decomposition in the primary study. Any later decomposition model is reported four ways (none,
+    full series, split then decompose, causal rolling); only the causal run may support a claim.
+  loss:
+    primary: mse_price            # reported as the ratio to no_change
+    sensitivity: [mae_price, mse_logret]   # never MAPE
+  negative_price:                 # concerns WTI only (EIA spot -36.98 on 2020-04-20); same for every model and benchmark
+    primary: drop_day_returns_from_last_valid_price
+    sensitivity: [keep_day_dollar_differences, drop_every_origin_touching_the_day]
+  claim:
+    tests: "primary_system against no_change, 2 assets x 5 horizons = 10 tests"
+    multiplicity: holm
+    alpha: 0.05
+    side: one_sided_better
+    success: "lower MSE and Holm-adjusted p below 0.05. A null is a valid result and is reported as it comes."
+  audit_trigger: >
+    More than 20 percent lower MSE than no_change at 1 or 5 days, or a significant win at 66 or 130
+    days, is audited for leakage before it is reported.
+
+price_inference:
+  primary_test: dm_fixed_m        # Coroneo-Iacone: Daniell periodogram, t with 2m degrees of freedom
+  m: floor_T_pow_one_third
+  size_check: >
+    Before the run, simulate MA(h-1) loss differences with the real T for each horizon. If rejection at
+    nominal 5 percent exceeds 7 percent, use m = floor(T^(1/4)) for that horizon; if it still does,
+    report that horizon without a significance claim.
+  sensitivity: [dm_hln, non_overlapping_origins]
+  negative_variance: "count how often the rectangular h-1 estimate is negative; such a test is a non-rejection"
+  nested_linear: clark_west
+  direction_test: "block bootstrap of the hit rate against always_up (block length h); undefined for a forecast of constant sign"
+  across_models: [spa, mcs]
+  zero_change: counted_as_not_up
+
+price_density:
+  quantiles: [0.01, 0.05, 0.25, 0.5, 0.75, 0.95, 0.99]
+  benchmarks: [no_change_student_t_headline_vol, no_change_filtered_historical]
+  candidates: [lgbm_quantile_conformal]   # conformalised quantiles with online adjustment, h-day label delay
+  scores: [pinball, interval_score_90, crps_from_grid]
+  coverage: [unconditional, independence, conditional, by_volatility_quintile_and_episode]
+  fitting: "tails, recalibration and scales fitted on data public at the origin; quantiles sorted, crossing rate reported"
+
+reporting:
+  episodes:                       # dates fixed here, before any run
+    oil_glut: [2014-07-01, 2016-02-29]
+    covid: [2020-02-01, 2020-06-30]
+    war_2022: [2022-02-01, 2022-09-30]
+  order: "full window first, then each episode, then the full window without that episode"
+  window_sensitivity: [expanding, 1000, 504, 252]
+  trial_ledger: results/tables/trial_ledger.csv   # every configuration run is a row; headline wins quote the count
+
+volatility_sensitivity:           # new files only; committed tables and v1 claims are not replaced
+  fixes:
+    degenerate_garch: robust_fit
+    short_window_floor: clip_to_train_range
+    deep_composition: clean_composition   # shrinkage chosen on the scored forecast, purge of h rows
+  extra_rows: [no_variance_correction, duan_smearing, quartic_root_har, wls_har]
+  extra_tests: [dm_fixed_m]
+
+price_live_track:
+  status: secondary
+  models: [no_change, ridge_lgbm_mean]
+  densities: [no_change_student_t_headline_vol, lgbm_quantile_conformal]
+  assets: [brent, wti]
+  horizons: [5, 22]
+  files: live/forecasts_price/
+  first_origin: after_tag
+  success: >
+    At least 60 scored origins per horizon. ridge_lgbm_mean has a lower MSE than no_change on both
+    assets and horizons with a one-sided p below 0.05 after Holm over those 4 tests. Density scores and
+    coverage are reported and are not part of the claim.
