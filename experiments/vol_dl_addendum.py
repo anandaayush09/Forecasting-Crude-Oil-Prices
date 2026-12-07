@@ -72,6 +72,10 @@ def main():
     ap.add_argument("--holdout-start", default="2025-07-01", help="never evaluated here")
     ap.add_argument("--panel", default=str(ROOT / "data" / "processed" / "panel_daily.parquet"))
     ap.add_argument("--out", default=str(ROOT / "results" / "kaggle_dl_addendum"))
+    ap.add_argument(
+        "--clean-composition", action="store_true",
+        help="D3: pick alpha by QLIKE on the composed forecast (benchmark incl. its variance correction) and purge h rows",
+    )  # fmt: skip
     ap.add_argument("--smoke", action="store_true")
     a = ap.parse_args()
 
@@ -95,6 +99,10 @@ def main():
     print(f"{len(splits)} monthly splits, {len(window.columns)} window columns", flush=True)
 
     log_bench = forecast_log_linear(X, y, splits, ANCHOR, variance_correction=True)
+    comp = {}
+    if a.clean_composition:
+        raw = forecast_log_linear(X, y, splits, ANCHOR)
+        comp = dict(anchor_shift=log_bench - raw, purge=a.h, alpha_loss="qlike")
     deep = dict(
         seq_len=a.seq_len, n_channels=len(CHANNELS), epochs=epochs, seeds=seeds, device=device,
         loss="qlike", bound=a.bound, patch_len=2,
@@ -110,7 +118,7 @@ def main():
         t0 = time.time()
         res = residual_forecast(
             features, y, splits, ANCHOR, list(window.columns), factory,
-            variance_correction=False, residual_refit_every=a.residual_every,
+            variance_correction=False, residual_refit_every=a.residual_every, **comp,
         )  # fmt: skip
         secs = time.time() - t0
         print(f"{name}: {secs:.0f}s, mean alpha {res['alpha'].mean():.2f}", flush=True)
@@ -158,7 +166,11 @@ def main():
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    tag = f"{a.asset}_{a.h}d" + ("_smoke" if a.smoke else "")
+    tag = (
+        f"{a.asset}_{a.h}d"
+        + ("_cleancomp" if a.clean_composition else "")
+        + ("_smoke" if a.smoke else "")
+    )
     table.to_csv(out / f"dl_addendum_{tag}.csv")
     df.to_csv(out / f"dl_addendum_predictions_{tag}.csv")
     (out / f"dl_addendum_{tag}.json").write_text(

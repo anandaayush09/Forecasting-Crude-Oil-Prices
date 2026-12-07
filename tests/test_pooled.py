@@ -133,3 +133,46 @@ def test_the_target_ends_h_returns_ahead():
     table = pooled_table(pd.DataFrame(index=idx), r, 5)
     assert table["end"].iloc[0] == idx[5]
     assert table["end"].iloc[-5:].isna().all() and table["y"].iloc[-5:].isna().all()
+
+
+def test_purge_keeps_fit_rows_whose_target_ends_before_the_validation_block():
+    t = _table(0)
+    splits = _splits(t.index)[:1]
+    sizes = {}
+
+    def spy(tag):
+        class M(Ridge):
+            def fit(self, X, y):
+                sizes.setdefault(tag, []).append(len(X))
+                return super().fit(X, y)
+
+        return lambda: M(alpha=10.0)
+
+    for tag, purge in (("off", False), ("on", True)):
+        pooled_residual_forecast(
+            {"x": t}, {"x": ANCHOR}, FEATURES, "x", splits, spy(tag), purge=purge
+        )
+    assert sizes["on"][0] == sizes["off"][0] - H  # the validation fit loses the last H rows
+    assert sizes["on"][1] == sizes["off"][1]  # the final fit uses all usable rows either way
+
+
+def test_pooled_qlike_alpha_and_shift_run_and_default_is_unchanged():
+    t = _table(0)
+    splits = _splits(t.index)
+    base = pooled_residual_forecast({"x": t}, {"x": ANCHOR}, FEATURES, "x", splits, _ridge)
+    same = pooled_residual_forecast(
+        {"x": t}, {"x": ANCHOR}, FEATURES, "x", splits, _ridge, alpha_loss="mse", anchor_shift=None
+    )
+    assert np.allclose(base.fillna(-1), same.fillna(-1))
+    q = pooled_residual_forecast(
+        {"x": t},
+        {"x": ANCHOR},
+        FEATURES,
+        "x",
+        splits,
+        _ridge,
+        purge=True,
+        alpha_loss="qlike",
+        anchor_shift=pd.Series(0.1, index=t.index),
+    )
+    assert q["alpha"].dropna().between(0, 1).all()

@@ -70,6 +70,10 @@ def main():
     ap.add_argument("--hparams", default=str(ROOT / "results" / "dl_arch" / "hparams.json"))
     ap.add_argument("--panel", default=str(ROOT / "data" / "processed" / "panel_daily.parquet"))
     ap.add_argument("--out", default=str(ROOT / "results" / "dl_arch"))
+    ap.add_argument(
+        "--clean-composition", action="store_true",
+        help="D3: pick alpha by QLIKE on the composed forecast (benchmark incl. its variance correction) and purge h rows",
+    )  # fmt: skip
     ap.add_argument("--smoke", action="store_true")
     a = ap.parse_args()
 
@@ -100,6 +104,10 @@ def main():
     n_ch = len(CHANNELS_EXT)
     cols_for = lambda w: list(window.columns[: w * n_ch])  # noqa: E731  (lag-major: first w days)
     log_bench = forecast_log_linear(X, y, splits, ANCHOR, variance_correction=True)
+    comp = {}
+    if a.clean_composition:
+        raw = forecast_log_linear(X, y, splits, ANCHOR)
+        comp = dict(anchor_shift=log_bench - raw, purge=a.h, alpha_loss="qlike")
     variants = {
         "ridge_window": (cols_for(22), lambda: make_pipeline(StandardScaler(), Ridge(alpha=1000.0)))
     }
@@ -118,7 +126,7 @@ def main():
         t0 = time.time()
         res = residual_forecast(
             X, y, splits, ANCHOR, cols, factory,
-            variance_correction=False, residual_refit_every=a.residual_every,
+            variance_correction=False, residual_refit_every=a.residual_every, **comp,
         )  # fmt: skip
         seconds[name] = time.time() - t0
         alphas[name] = res["alpha"].dropna()
@@ -143,7 +151,11 @@ def main():
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    tag = f"{a.asset}_{a.h}d" + ("_smoke" if a.smoke else "")
+    tag = (
+        f"{a.asset}_{a.h}d"
+        + ("_cleancomp" if a.clean_composition else "")
+        + ("_smoke" if a.smoke else "")
+    )
     table.to_csv(out / f"dl_arch_{tag}.csv")
     df.to_csv(out / f"dl_arch_predictions_{tag}.csv")
     (out / f"dl_arch_{tag}.json").write_text(

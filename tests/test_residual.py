@@ -191,3 +191,33 @@ def test_qlike_alpha_loss_runs_and_rejects_unknown_names():
         residual_forecast(
             X, y, _splits(X), ["x"], ["x", "z"], lambda: Ridge(alpha=1.0), alpha_loss="mae"
         )
+
+
+def test_anchor_shift_is_added_to_anchor_and_alpha_zero_gives_the_shifted_benchmark():
+    from oilfc.models.baselines.vol import forecast_log_linear
+
+    X, y = _data(signal=False)
+    splits = _splits(X)
+    bench = forecast_log_linear(X, y, splits, ["x"], variance_correction=True)
+    raw = forecast_log_linear(X, y, splits, ["x"], variance_correction=False)
+    plain = residual_forecast(X, y, splits, ["x"], ["x", "z"], lambda: Ridge(alpha=1.0))
+    shifted = residual_forecast(
+        X, y, splits, ["x"], ["x", "z"], lambda: Ridge(alpha=1.0), anchor_shift=bench - raw
+    ).dropna()
+    # the anchor of the composed forecast is the benchmark itself
+    assert np.allclose(shifted["anchor"], bench.loc[shifted.index])
+    # default behaviour is untouched
+    assert np.allclose(plain["anchor"].dropna(), raw.loc[plain["anchor"].dropna().index])
+    zero = shifted["alpha"] == 0
+    assert zero.any() and np.allclose(shifted.loc[zero, "pred"], bench.loc[shifted.index][zero])
+
+
+def test_a_nan_anchor_shift_counts_as_zero():
+    X, y = _data(signal=False)
+    splits = _splits(X)
+    nan = pd.Series(np.nan, index=X.index)
+    a = residual_forecast(
+        X, y, splits, ["x"], ["x", "z"], lambda: Ridge(alpha=1.0), anchor_shift=nan
+    )
+    b = residual_forecast(X, y, splits, ["x"], ["x", "z"], lambda: Ridge(alpha=1.0))
+    assert np.allclose(a.fillna(0), b.fillna(0))

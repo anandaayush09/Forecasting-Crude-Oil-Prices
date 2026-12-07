@@ -12,7 +12,7 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 
-from oilfc.models.ml.residual import ALPHAS, MIN_TRAIN_ROWS, _ols, _predict_ols
+from oilfc.models.ml.residual import ALPHAS, MIN_TRAIN_ROWS, _alpha_loss, _ols, _predict_ols
 
 MIN_COMPANION_ROWS = 100  # a companion with fewer complete usable rows is left out of that fit
 
@@ -53,6 +53,9 @@ def pooled_residual_forecast(
     model_factory: Callable,
     val_fraction: float = 0.2,
     residual_refit_every: int = 1,
+    purge: bool = False,
+    alpha_loss: str = "mse",
+    anchor_shift: pd.Series | None = None,
 ) -> pd.DataFrame:
     """Learned residual and alpha for every test origin of `target`.
 
@@ -66,6 +69,8 @@ def pooled_residual_forecast(
          series' anchor and the shared net on all usable rows of all series dated before that block.
       2. Choose alpha on the target's validation rows by squared error of anchor + alpha * residual.
       3. Refit the anchors and the net on all usable rows, and predict the test rows.
+    purge: fit only on rows whose target ended before the validation block starts (D3; the default keeps
+    rows whose target reaches into it). alpha_loss and anchor_shift as in `residual.residual_forecast`.
     A series other than the target joins a fit only with at least MIN_COMPANION_ROWS usable rows.
     Returns a DataFrame indexed like tables[target] with columns residual and alpha, NaN outside the
     test blocks. The final forecast is the target's own anchor forecast plus alpha times the residual.
@@ -73,6 +78,8 @@ def pooled_residual_forecast(
     if residual_refit_every < 1:
         raise ValueError("residual_refit_every must be at least 1")
     X = tables[target]
+    if anchor_shift is not None:
+        anchor_shift = anchor_shift.reindex(X.index)  # by date, whatever frame the shift came from
     out = pd.DataFrame(np.nan, index=X.index, columns=["residual", "alpha"])
     cache = None  # (net, alpha) from the last refit
     usable = 0
@@ -85,13 +92,18 @@ def pooled_residual_forecast(
         if usable % residual_refit_every == 0:
             n_val = max(int(len(data) * val_fraction), 1)
             cutoff = data.index[-n_val]
-            fit_rows = {s: d[d.index < cutoff] for s, d in rows.items()}
+            fit_rows = {
+                s: d[(d["end"] if purge else d.index.to_series()) < cutoff] for s, d in rows.items()
+            }
             net, betas = _fit_pooled(fit_rows, anchors, feature_cols, target, model_factory)
             val = data.iloc[-n_val:]
+            shift = 0.0 if anchor_shift is None else float(anchor_shift.iloc[test[0]])
             anchor_val = _predict_ols(betas[target], val[anchors[target]].to_numpy())
+            anchor_val = anchor_val + (shift if np.isfinite(shift) else 0.0)
             corr_val = net.predict(val[feature_cols].to_numpy())
             errors = [
-                np.mean((val["y"].to_numpy() - anchor_val - a * corr_val) ** 2) for a in ALPHAS
+                _alpha_loss(val["y"].to_numpy(), anchor_val + a * corr_val, alpha_loss)
+                for a in ALPHAS
             ]
             alpha = float(ALPHAS[int(np.argmin(errors))])
             net, _ = _fit_pooled(rows, anchors, feature_cols, target, model_factory)

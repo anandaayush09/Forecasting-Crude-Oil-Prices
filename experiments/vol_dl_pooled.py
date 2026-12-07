@@ -89,6 +89,10 @@ def main():
         "--companions", default=str(ROOT / "data" / "processed" / "panel_companions.parquet")
     )
     ap.add_argument("--out", default=str(ROOT / "results" / "dl_pooled"))
+    ap.add_argument(
+        "--clean-composition", action="store_true",
+        help="D3: pick alpha by QLIKE on the composed forecast (benchmark incl. its variance correction) and purge h rows",
+    )  # fmt: skip
     ap.add_argument("--smoke", action="store_true")
     a = ap.parse_args()
 
@@ -128,6 +132,10 @@ def main():
         flush=True,
     )
     log_bench = forecast_log_linear(frame_a, y, splits, ANCHOR, variance_correction=True)
+    comp = {}
+    if a.clean_composition:
+        raw = forecast_log_linear(frame_a, y, splits, ANCHOR)
+        comp = dict(anchor_shift=log_bench - raw, purge=True, alpha_loss="qlike")
 
     deep = dict(
         seq_len=a.seq_len, n_channels=len(channels), epochs=epochs, seeds=seeds, device=device,
@@ -142,7 +150,7 @@ def main():
         t0 = time.time()
         res = pooled_residual_forecast(
             tables, anchors, window_cols, a.asset, splits, factory,
-            residual_refit_every=a.residual_every,
+            residual_refit_every=a.residual_every, **comp,
         )  # fmt: skip
         seconds[name] = time.time() - t0
         alphas[name] = res["alpha"].dropna()
@@ -168,7 +176,11 @@ def main():
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    tag = f"{a.asset}_{a.h}d" + ("_smoke" if a.smoke else "")
+    tag = (
+        f"{a.asset}_{a.h}d"
+        + ("_cleancomp" if a.clean_composition else "")
+        + ("_smoke" if a.smoke else "")
+    )
     table.to_csv(out / f"dl_pooled_{tag}.csv")
     df.to_csv(out / f"dl_pooled_predictions_{tag}.csv")
     (out / f"dl_pooled_{tag}.json").write_text(
