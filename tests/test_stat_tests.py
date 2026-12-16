@@ -157,3 +157,43 @@ def test_bartlett_weights_match_a_hand_computation_for_h_equal_3():
     stat, p = dm_hln(d, np.zeros(n), h, kernel="bartlett")
     assert stat == pytest.approx(expected)
     assert p == pytest.approx(2 * (1 - stats.t.cdf(abs(expected), n - 1)))
+
+
+def test_fixed_m_statistic_matches_the_periodogram_formula():
+    from oilfc.eval.stat_tests import dm_fixed_m
+
+    rng = np.random.default_rng(3)
+    a, b = rng.normal(0, 1, 60) ** 2, rng.normal(0, 1.2, 60) ** 2
+    d = a - b
+    n, m = len(d), 3  # floor(60 ** (1/3))
+    t = np.arange(1, n + 1)
+    lam = [2 * np.pi * j / n for j in range(1, m + 1)]
+    periodogram = [abs(np.sum(d * np.exp(-1j * x * t))) ** 2 / (2 * np.pi * n) for x in lam]
+    stat = np.sqrt(n) * d.mean() / np.sqrt(2 * np.pi * np.mean(periodogram))
+    got_stat, got_p = dm_fixed_m(a, b)
+    assert got_stat == pytest.approx(stat)
+    assert got_p == pytest.approx(2 * stats.t.sf(abs(stat), 2 * m))
+
+
+def test_fixed_m_one_sided_p_follows_the_direction_of_the_gain():
+    from oilfc.eval.stat_tests import dm_fixed_m, dm_fixed_m_better_p
+
+    rng = np.random.default_rng(4)
+    bench = rng.normal(2.0, 1, 500)
+    model = bench - 0.5 + rng.normal(0, 0.5, 500)
+    assert dm_fixed_m_better_p(bench, model) < 0.01
+    assert dm_fixed_m_better_p(model, bench) > 0.99
+    bench[7] = np.nan  # dropped, not propagated
+    assert np.isfinite(dm_fixed_m_better_p(bench, model))
+    assert np.isnan(dm_fixed_m(model, model)[0])  # identical forecasts
+
+
+def test_bandwidth_is_chosen_only_when_the_test_keeps_its_size():
+    from oilfc.eval.stat_tests import dm_fixed_m_size, fixed_m, select_fixed_m
+
+    assert fixed_m(1000) == 10 and fixed_m(1000, 1 / 4) == 5
+    assert dm_fixed_m_size(1000, 1, fixed_m(1000), reps=4000) == pytest.approx(0.05, abs=0.012)
+    m, size = select_fixed_m(1000, 5, reps=2000)
+    assert m == 10 and size <= 0.07
+    m, size = select_fixed_m(200, 90, reps=2000)  # about two non-overlapping windows
+    assert m is None and size > 0.07
