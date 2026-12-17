@@ -1,0 +1,45 @@
+{
+ "content": {
+  "asset": "wti",
+  "code_version": "5d756ee1d95e234326bb58226de0e751ee49fa44",
+  "headline_record": {
+   "file": "wti_2026-12-15.json",
+   "sha256": "be70ee381d5eb3114873dd90a1ae9ac846622521fcd7f7f7f7a042567b76226d"
+  },
+  "horizons": {
+   "22": {
+    "headline": 0.38032734,
+    "ttm": 0.40576899,
+    "ttm_headline_mean": 0.39284226
+   },
+   "5": {
+    "headline": 0.38712035,
+    "ttm": 0.40847864,
+    "ttm_headline_mean": 0.39765613
+   },
+   "66": {
+    "headline": 0.41337384,
+    "ttm": 0.48755888,
+    "ttm_headline_mean": 0.44893662
+   }
+  },
+  "model": {
+   "branch": "512-96-ft-r2.1",
+   "context": 512,
+   "mode": "zero_shot",
+   "repo": "ibm-granite/granite-timeseries-ttm-r2",
+   "revision": "3442406f106122f414a11f72b4ebfe4878bec89d"
+  },
+  "n_returns": 8457,
+  "origin_date": "2026-12-15",
+  "run_utc": "2026-12-17T01:18:55Z",
+  "spec_version": "ttm-1",
+  "versions": {
+   "granite-tsfm": "0.3.12",
+   "numpy": "2.4.6",
+   "torch": "2.11.0+cpu",
+   "transformers": "5.27.1"
+  }
+ },
+ "sha256": "f131b8a64ada57b2843fe2b8501d439eb44d9092bcb66d6865a17a06a85bedbb"
+}
