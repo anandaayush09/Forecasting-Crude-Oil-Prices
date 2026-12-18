@@ -20,6 +20,7 @@ from oilfc.eval.targets import past_realized_vol
 from oilfc.features.exog import exogenous_features, fx_features
 from oilfc.features.intraday_vol import intraday_vol_design
 from oilfc.features.pooled import POOL_CHANNELS, pooled_channels
+from oilfc.features.price import price_features
 from oilfc.features.range_vol import range_vol_design
 from oilfc.features.ttm_input import ttm_input
 from oilfc.features.vol import CHANNELS, daily_channels, dl_channels, lag_window
@@ -93,6 +94,7 @@ FEATURES = {
     "ttm_input_66": lambda p, r: ttm_input(r, 66).to_frame(),
     "daily_channels_lag1": lambda p, r: daily_channels(p, r, ovx_lag=1),
     "dl_channels": lambda p, r: dl_channels(p, r),
+    "price_features": lambda p, r: price_features(p.assign(t10y2y=p["vix"] / 100), r),
     "pooled_channels_with_iv": lambda p, r: pooled_channels(r, p["ovx"], p["vix"], "a", ["a", "b"]),
     "pooled_channels_without_iv": lambda p, r: pooled_channels(r, None, p["vix"], "b", ["a", "b"]),
     "pooled_window": lambda p, r: lag_window(
