@@ -11,6 +11,11 @@ test 2012-01 to 2025-06, development data only) with the last `window` training 
   2. HAR + OVX against HAR (the Haukvik question) and the 90% Model Confidence Set over the four HAR
      variants, to show whether a set that keeps every model is a sign of no gain or of low power.
 Writes results/tables/window_robustness.csv. --reuse loads cached forecasts from data/processed.
+
+--fixes re-runs the same grid with the D1 and D2 variants of protocol v3 (B-013, B-014): a degenerate
+GARCH fit is replaced by the last valid one, and every log-linear forecast is clipped to the range of its
+training targets. It writes results/tables/window_robustness_fixed.csv and caches under
+forecasts_window_fixed_*, so the committed table and its cache are never touched.
 """
 
 import argparse
@@ -37,11 +42,12 @@ HAR_FAMILY = ["har_bc", "lhar_bc", "har_ovx_bc_lag1", "lhar_ovx_bc_lag1"]
 WINDOWS = {"expanding": None, "rolling_1000": 1000, "rolling_504": 504, "rolling_252": 252}
 
 
-def get_forecasts(asset, h, panel, name, window, reuse):
-    cache = ROOT / "data" / "processed" / f"forecasts_window_{name}_{asset}_{h}d.parquet"
+def get_forecasts(asset, h, panel, name, window, reuse, fixes=False):
+    tag = "fixed_" if fixes else ""
+    cache = ROOT / "data" / "processed" / f"forecasts_window_{tag}{name}_{asset}_{h}d.parquet"
     if reuse and cache.exists():
         return pd.read_parquet(cache)
-    df = forecasts(asset, h, panel, window)
+    df = forecasts(asset, h, panel, window, robust_garch=fixes, clip=fixes)
     df.to_parquet(cache)
     return df
 
@@ -73,6 +79,9 @@ def compare(df: pd.DataFrame, h: int) -> tuple[list[dict], dict]:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--reuse", action="store_true")
+    ap.add_argument(
+        "--fixes", action="store_true", help="D1 + D2 variants; writes window_robustness_fixed.csv"
+    )
     a = ap.parse_args()
     panel = pd.read_parquet(ROOT / "data" / "processed" / "panel_daily.parquet")
     panel.index = pd.to_datetime(panel.index)
@@ -80,7 +89,7 @@ def main():
     for name, window in WINDOWS.items():
         for asset in ("brent", "wti"):
             for h in (5, 22, 66):
-                df = get_forecasts(asset, h, panel, name, window, a.reuse)
+                df = get_forecasts(asset, h, panel, name, window, a.reuse, a.fixes)
                 head, har = compare(df, h)
                 for r in head + [har]:
                     rows.append({"window": name, "asset": asset, "horizon": h, **r})
@@ -90,7 +99,9 @@ def main():
     for name in WINDOWS:
         sel = (table["window"] == name) & table["comparison"].str.startswith("headline_vs_")
         table.loc[sel, "dm_p_holm"] = holm_adjust(table.loc[sel, "dm_p"].to_numpy())
-    table.to_csv(OUT / "window_robustness.csv", index=False)
+    table.to_csv(
+        OUT / ("window_robustness_fixed.csv" if a.fixes else "window_robustness.csv"), index=False
+    )
     pd.set_option("display.width", 220, "display.max_columns", 30)
     show = table[
         table["comparison"].isin(["headline_vs_har_bc", "headline_vs_naive", "har_ovx_vs_har"])

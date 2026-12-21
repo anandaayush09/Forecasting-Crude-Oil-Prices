@@ -77,6 +77,11 @@ def main():
         help="D3: pick alpha by QLIKE on the composed forecast (benchmark incl. its variance correction) and purge h rows",
     )  # fmt: skip
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument(
+        "--models",
+        default="",
+        help="comma-separated subset of the model family (default all); the output tag gets _m-<names>",
+    )
     a = ap.parse_args()
 
     import torch
@@ -124,10 +129,16 @@ def main():
         print(f"{name}: {secs:.0f}s, mean alpha {res['alpha'].mean():.2f}", flush=True)
         return log_bench + res["alpha"] * res["residual"], res["alpha"].dropna(), secs
 
+    if a.models:
+        keep = a.models.split(",")
+        unknown = set(keep) - set(factories)
+        if unknown:
+            raise SystemExit(f"unknown models {sorted(unknown)}; choose from {sorted(factories)}")
+        factories = {k: v for k, v in factories.items() if k in keep}
     logs, alphas, seconds = {}, {}, {}
     for name, factory in factories.items():
         logs[name], alphas[name], seconds[name] = run(name, X, factory)
-    if a.placebo:
+    if a.placebo and "transformer_seq" in factories:
         shuffled = frame.copy()
         ok = frame["log_ovx"].notna().to_numpy()  # keep the leading NaNs in place
         values = frame["log_ovx"].to_numpy().copy()
@@ -139,15 +150,17 @@ def main():
         )  # fmt: skip
 
     vol = {k: np.exp(v) for k, v in logs.items()}
-    realised = np.exp(y).to_numpy()
-    bench = np.exp(log_bench).to_numpy()
-    tf = vol["transformer_seq"].to_numpy()
-    logs["transformer_eqw"] = pd.Series(equal_weight(log_bench, np.log(tf)), index=y.index)
-    vol["transformer_eqw"] = np.exp(logs["transformer_eqw"])
-    z = (frame["log_ovx"] - frame["log_rv_22"]).to_numpy()
-    gate = gated_combination(realised, bench, tf, z, [t for _, t in splits], a.h)
-    vol["transformer_gate"] = pd.Series(gate["pred"].to_numpy(), index=y.index)
-    weights = pd.Series(gate["weight"].to_numpy(), index=y.index)
+    weights = pd.Series(np.nan, index=y.index)
+    if "transformer_seq" in vol:  # the equal-weight and gated rows need the transformer forecast
+        realised = np.exp(y).to_numpy()
+        bench = np.exp(log_bench).to_numpy()
+        tf = vol["transformer_seq"].to_numpy()
+        logs["transformer_eqw"] = pd.Series(equal_weight(log_bench, np.log(tf)), index=y.index)
+        vol["transformer_eqw"] = np.exp(logs["transformer_eqw"])
+        z = (frame["log_ovx"] - frame["log_rv_22"]).to_numpy()
+        gate = gated_combination(realised, bench, tf, z, [t for _, t in splits], a.h)
+        vol["transformer_gate"] = pd.Series(gate["pred"].to_numpy(), index=y.index)
+        weights = pd.Series(gate["weight"].to_numpy(), index=y.index)
 
     df = pd.concat({"y": np.exp(y), "benchmark": np.exp(log_bench), **vol}, axis=1).dropna()
     q = {c: qlike(df["y"], df[c]) for c in df.columns if c != "y"}
@@ -169,6 +182,7 @@ def main():
     tag = (
         f"{a.asset}_{a.h}d"
         + ("_cleancomp" if a.clean_composition else "")
+        + (f"_m-{a.models.replace(',', '-')}" if a.models else "")
         + ("_smoke" if a.smoke else "")
     )
     table.to_csv(out / f"dl_addendum_{tag}.csv")

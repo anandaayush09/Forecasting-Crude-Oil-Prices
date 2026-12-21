@@ -94,6 +94,11 @@ def main():
         help="D3: pick alpha by QLIKE on the composed forecast (benchmark incl. its variance correction) and purge h rows",
     )  # fmt: skip
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument(
+        "--models",
+        default="",
+        help="comma-separated subset of the model family (default all); the output tag gets _m-<names>",
+    )
     a = ap.parse_args()
 
     import torch
@@ -145,6 +150,12 @@ def main():
         "pooled_mlp": lambda: SeqResidualRegressor(arch="mlp", mlp_hidden=48, **deep),
         "pooled_transformer": lambda: SeqResidualRegressor(arch="transformer", **deep),
     }
+    if a.models:
+        keep = a.models.split(",")
+        unknown = set(keep) - set(factories)
+        if unknown:
+            raise SystemExit(f"unknown models {sorted(unknown)}; choose from {sorted(factories)}")
+        factories = {k: v for k, v in factories.items() if k in keep}
     logs, alphas, seconds = {}, {}, {}
     for name, factory in factories.items():
         t0 = time.time()
@@ -179,6 +190,7 @@ def main():
     tag = (
         f"{a.asset}_{a.h}d"
         + ("_cleancomp" if a.clean_composition else "")
+        + (f"_m-{a.models.replace(',', '-')}" if a.models else "")
         + ("_smoke" if a.smoke else "")
     )
     table.to_csv(out / f"dl_pooled_{tag}.csv")

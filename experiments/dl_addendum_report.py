@@ -1,13 +1,14 @@
 """Pre-registered tests for the deep-learning addendum (docs/adr/0004-deep-learning-addendum.md).
 
-    python experiments/dl_addendum_report.py [folder]
+    python experiments/dl_addendum_report.py [folder [output csv name]]
 
 Reads the per-origin predictions written by vol_dl_addendum.py (default results/kaggle_dl_addendum/),
 then for the six registered variants in every available cell: QLIKE gain over the benchmark, one-sided
 Diebold-Mariano p (Harvey correction), Holm adjustment over all variant-cell tests together, and
 Hansen's SPA per cell over the six variants (block length h, 1,000 repetitions, seed 0). A variant
 helps in a cell only if Holm p < 0.05 and the cell's SPA p < 0.05. The shuffled-OVX placebo is shown
-next to the table and is not part of the test family. Writes results/tables/dl_addendum.csv.
+next to the table and is not part of the test family. Writes results/tables/dl_addendum.csv, or the
+given name (use a new name for a re-run, for example dl_addendum_cleancomp.csv).
 """
 
 import re
@@ -85,7 +86,8 @@ def report(folder, prefix, family, extras, out_csv):
 
 def main():
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "results" / "kaggle_dl_addendum"
-    report(folder, "dl_addendum", VARIANTS, [PLACEBO], "dl_addendum.csv")
+    out = sys.argv[2] if len(sys.argv) > 2 else "dl_addendum.csv"
+    report(folder, "dl_addendum", VARIANTS, [PLACEBO], out)
 
 
 if __name__ == "__main__":

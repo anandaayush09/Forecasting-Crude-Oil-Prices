@@ -4,6 +4,11 @@ Run from the project root:  .venv/Scripts/python.exe experiments/vol_residual_br
 Anchor: HAR + OVX. Residual models (ridge, LightGBM, a small MLP) predict what the anchor misses from
 extra price and macro features; alpha, chosen on a time-ordered validation block, shrinks the correction.
 Protocol: expanding window, monthly refits, gap = horizon, test from 2012-01 (configs/protocol.yaml).
+
+--clean-composition (D3, B-015): alpha is chosen by the QLIKE loss of the forecast that is scored and
+the fit rows whose target reaches into the validation block are dropped (purge = horizon). The anchor
+already carries its variance correction here, so no shift is needed. Writes
+vol_residual_brent_22d_cleancomp.csv and leaves the committed table alone.
 """
 
 import sys
@@ -81,9 +86,13 @@ def main():
     cols = ANCHOR + [
         c for c in X.columns if c not in ANCHOR + ["log_rv_5", "log_rv_22", "log_rv_63"]
     ]
+    clean = "--clean-composition" in sys.argv
+    comp = dict(purge=h, alpha_loss="qlike") if clean else {}
     preds, alphas = {}, {}
     for name, factory in FACTORIES.items():
-        res = residual_forecast(X, y, splits, ANCHOR, cols, factory, variance_correction=True)
+        res = residual_forecast(
+            X, y, splits, ANCHOR, cols, factory, variance_correction=True, **comp
+        )
         preds[name], alphas[name] = res["pred"], res["alpha"].dropna()
         anchor = res["anchor"]
         print(name, "done; mean alpha", round(alphas[name].mean(), 3), flush=True)
@@ -115,7 +124,9 @@ def main():
     table = pd.DataFrame(rows).set_index("model").join(model_confidence_set(ql, block_size=h))
     out = ROOT / "results" / "tables"
     out.mkdir(parents=True, exist_ok=True)
-    table.to_csv(out / "vol_residual_brent_22d.csv")
+    table.to_csv(
+        out / ("vol_residual_brent_22d_cleancomp.csv" if clean else "vol_residual_brent_22d.csv")
+    )
     pd.set_option("display.width", 250, "display.max_columns", 30)
     print(table.round(4).to_string())
 
