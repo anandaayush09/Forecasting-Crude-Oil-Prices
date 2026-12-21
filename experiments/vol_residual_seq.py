@@ -73,6 +73,16 @@ def main():
     ap.add_argument("--panel", default=str(ROOT / "data" / "processed" / "panel_daily.parquet"))
     ap.add_argument("--out", default=str(ROOT / "results" / "tables"))
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument(
+        "--clean-composition",
+        action="store_true",
+        help="D3 (B-015): pick alpha by QLIKE on the scored forecast and purge h rows before the validation block",
+    )
+    ap.add_argument(
+        "--models",
+        default="",
+        help="comma-separated subset of ridge_window,mlp_seq,transformer_seq (default all); the tag gets _m-<names>",
+    )
     a = ap.parse_args()
 
     import torch
@@ -106,8 +116,15 @@ def main():
         "mlp_seq": lambda: SeqResidualRegressor(arch="mlp", mlp_hidden=48, **deep),
         "transformer_seq": lambda: SeqResidualRegressor(arch="transformer", **deep),
     }
+    if a.models:
+        keep = a.models.split(",")
+        unknown = set(keep) - set(factories)
+        if unknown:
+            raise SystemExit(f"unknown models {sorted(unknown)}; choose from {sorted(factories)}")
+        factories = {k: v for k, v in factories.items() if k in keep}
+    comp = dict(purge=a.h, alpha_loss="qlike") if a.clean_composition else {}
     params = {k: SeqResidualRegressor(arch=k.split("_")[0], mlp_hidden=48, **deep).n_parameters()
-              for k in ("mlp_seq", "transformer_seq")}  # fmt: skip
+              for k in ("mlp_seq", "transformer_seq") if k in factories}  # fmt: skip
     print("parameters per net:", params, flush=True)
 
     preds, alphas, seconds = {}, {}, {}
@@ -115,7 +132,7 @@ def main():
         t0 = time.time()
         res = residual_forecast(X, y, splits, ANCHOR, list(window.columns), factory,
                                 variance_correction=True,
-                                residual_refit_every=a.residual_every)  # fmt: skip
+                                residual_refit_every=a.residual_every, **comp)  # fmt: skip
         preds[name], alphas[name], anchor = res["pred"], res["alpha"].dropna(), res["anchor"]
         seconds[name] = time.time() - t0
         print(
@@ -150,12 +167,18 @@ def main():
         print(f"skipping the Model Confidence Set: {e}")
 
     # attention vs no attention, head to head (RQ4)
-    table.attrs["transformer_vs_mlp_qlike_dm_p"] = dm_hln(
-        ql["mlp_seq"], ql["transformer_seq"], a.h
-    )[1]
+    both = "mlp_seq" in ql and "transformer_seq" in ql  # a subset run may hold only one of the two
+    table.attrs["transformer_vs_mlp_qlike_dm_p"] = (
+        dm_hln(ql["mlp_seq"], ql["transformer_seq"], a.h)[1] if both else float("nan")
+    )
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    tag = f"{a.asset}_{a.h}d" + ("_smoke" if a.smoke else "")
+    tag = (
+        f"{a.asset}_{a.h}d"
+        + ("_cleancomp" if a.clean_composition else "")
+        + (f"_m-{a.models.replace(',', '-')}" if a.models else "")
+        + ("_smoke" if a.smoke else "")
+    )
     table.to_csv(out / f"vol_residual_seq_{tag}.csv")
     df.to_csv(out / f"vol_residual_seq_predictions_{tag}.csv")
     (out / f"vol_residual_seq_{tag}.json").write_text(json.dumps({

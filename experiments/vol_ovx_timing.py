@@ -38,10 +38,20 @@ HAR = ["log_rv_5", "log_rv_22", "log_rv_63"]
 LEV = ["neg_ret_1", "neg_ret_5", "neg_ret_22"]
 
 
-def forecasts(asset: str, h: int, panel: pd.DataFrame, window: int | None = None) -> pd.DataFrame:
+def forecasts(
+    asset: str,
+    h: int,
+    panel: pd.DataFrame,
+    window: int | None = None,
+    robust_garch: bool = False,
+    clip: bool = False,
+) -> pd.DataFrame:
     """Realised volatility `y` and every model's forecast, one row per origin in the test period.
 
     window: training rows per refit (rolling window); None = expanding window (the headline design).
+    robust_garch, clip: the D1 and D2 variants (B-013, B-014), off by default so the committed tables
+    reproduce. robust_garch replaces a degenerate GARCH fit by the last valid one; clip bounds each
+    log-linear forecast to the range of its training targets.
     """
     price = panel[f"{asset}_spot"]
     price = price.where(price > 0).dropna()
@@ -57,9 +67,15 @@ def forecasts(asset: str, h: int, panel: pd.DataFrame, window: int | None = None
         "lag1": base.join(har_design(r, ovx1)["log_ovx"]),
     }
     fc = {"naive": np.exp(base["log_rv_22"])}
-    fc["har_bc"] = np.exp(forecast_log_linear(X["lag0"], y, splits, HAR, variance_correction=True))
+    fc["har_bc"] = np.exp(
+        forecast_log_linear(
+            X["lag0"], y, splits, HAR, variance_correction=True, clip_to_train_range=clip
+        )
+    )
     fc["lhar_bc"] = np.exp(
-        forecast_log_linear(X["lag0"], y, splits, HAR + LEV, variance_correction=True)
+        forecast_log_linear(
+            X["lag0"], y, splits, HAR + LEV, variance_correction=True, clip_to_train_range=clip
+        )
     )
     for lag in ("lag0", "lag1"):
         for name, cols in (
@@ -68,10 +84,12 @@ def forecasts(asset: str, h: int, panel: pd.DataFrame, window: int | None = None
             ("lhar_ovx_bc", HAR + LEV + ["log_ovx"]),
         ):
             fc[f"{name}_{lag}"] = np.exp(
-                forecast_log_linear(X[lag], y, splits, cols, variance_correction=True)
+                forecast_log_linear(
+                    X[lag], y, splits, cols, variance_correction=True, clip_to_train_range=clip
+                )
             )
     for kind in ("garch", "gjr"):
-        fc[f"{kind}_t"] = garch_forecast(r, splits, h, kind)["rv_h"]
+        fc[f"{kind}_t"] = garch_forecast(r, splits, h, kind, robust_fit=robust_garch)["rv_h"]
     fc["ovx_raw_lag0"] = ovx0 / 100
     fc["ovx_raw_lag1"] = ovx1 / 100
     return pd.concat({"y": np.exp(y), **fc}, axis=1).dropna()
