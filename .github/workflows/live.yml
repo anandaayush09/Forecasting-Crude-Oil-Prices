@@ -23,6 +23,9 @@ concurrency:
 jobs:
   forecast:
     runs-on: ubuntu-latest
+    env:
+      # FRED refuses cloud IPs on its CSV download; the official API with this key works
+      OILFC_FRED_API_KEY: ${{ secrets.OILFC_FRED_API_KEY }}
     steps:
       - uses: actions/checkout@v7
         with:
