@@ -3,6 +3,9 @@
 With OILFC_FRED_API_KEY set it uses the official API, which answers cloud runners. Without a key it uses
 the public CSV endpoint: that needs no key but refuses GitHub's runner IPs (HTTP 403 since 2026-12-18).
 Both return the current vintage of the series.
+
+Freshness of the live forecasts does not depend on this module: the forecast origin is the last EIA spot
+price date, and EIA publishes about a week late. A green run with nothing new to commit is normal.
 """
 
 from __future__ import annotations
