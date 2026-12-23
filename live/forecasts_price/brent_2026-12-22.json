@@ -1,0 +1,92 @@
+{
+ "content": {
+  "asset": "brent",
+  "code_version": "d16d87189660884facefd9adf689e5cd138bf112",
+  "horizons": {
+   "22": {
+    "price": {
+     "lgbm": 93.298071,
+     "no_change": 93.05,
+     "ridge": 93.05,
+     "ridge_lgbm_mean": 93.174036
+    },
+    "quantiles": {
+     "lgbm_conformal": [
+      66.848922,
+      71.335704,
+      85.059562,
+      95.62602,
+      109.142183,
+      123.163886,
+      144.850545
+     ],
+     "no_change_student_t": [
+      67.846083,
+      76.277495,
+      86.381842,
+      93.05,
+      100.2329,
+      113.510577,
+      127.616836
+     ]
+    },
+    "ridge_alpha": 1.0,
+    "student_t_df": 6.7695,
+    "training_rows": 4923,
+    "weights": {
+     "lgbm": 0.2,
+     "ridge": 0.0
+    }
+   },
+   "5": {
+    "price": {
+     "lgbm": 93.05,
+     "no_change": 93.05,
+     "ridge": 93.028221,
+     "ridge_lgbm_mean": 93.039111
+    },
+    "quantiles": {
+     "lgbm_conformal": [
+      78.272252,
+      81.927319,
+      89.478113,
+      92.572855,
+      95.798638,
+      103.888241,
+      110.568384
+     ],
+     "no_change_student_t": [
+      80.82668,
+      84.874472,
+      89.814375,
+      93.05,
+      96.402191,
+      102.013035,
+      107.121837
+     ]
+    },
+    "ridge_alpha": 1000.0,
+    "student_t_df": 9.5152,
+    "training_rows": 4940,
+    "weights": {
+     "lgbm": 0.0,
+     "ridge": 0.2
+    }
+   }
+  },
+  "origin_date": "2026-12-22",
+  "ovx_date_used": "2026-12-21",
+  "quantile_levels": [
+   0.01,
+   0.05,
+   0.25,
+   0.5,
+   0.75,
+   0.95,
+   0.99
+  ],
+  "run_utc": "2026-12-23T23:57:18Z",
+  "spec_version": "price-1"
+ },
+ "sha256": "abb239aa020b189d2a9e4728bd19ecf6069d632100d5d138fb7101d5b483b1aa"
+}
