@@ -68,3 +68,17 @@ def test_a_perfect_forecast_has_zero_pinball_and_interval_loss():
     loss = density_losses(df, "student_t")
     assert (loss == 0).all().all()
     assert len(QUANTILES) == 7
+
+
+def test_log_scale_losses_do_not_blow_up_when_one_quantile_is_enormous():
+    idx = pd.bdate_range("2020-01-01", periods=4)
+    df = pd.DataFrame({"actual": 50.0, "price": 50.0}, index=idx)
+    for m in METHODS:
+        for col in quantile_columns(m):
+            df[col] = 50.0
+    df.loc[idx[0], quantile_columns("student_t")[-1]] = 5e10
+    price = density_losses(df, "student_t", "price")["pinball"]
+    log = density_losses(df, "student_t", "log")["pinball"]
+    assert price.iloc[0] > 1e8 and log.iloc[0] < 1
+    with pytest.raises(ValueError):
+        density_losses(df, "student_t", "euro")

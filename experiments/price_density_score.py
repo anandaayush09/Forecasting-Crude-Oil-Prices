@@ -40,7 +40,14 @@ def main():
     for asset in ("brent", "wti"):
         for h in HORIZONS:
             study = pd.read_csv(src / f"{asset}_{h}d_density.csv", index_col=0, parse_dates=True)
-            scores.append(score_densities(study, h).assign(asset=asset))
+            covid = (study.index >= EPISODES["covid"][0]) & (study.index <= EPISODES["covid"][1])
+            for scale, variant, part in (
+                ("price", "full", study),
+                ("log", "full", study),
+                ("price", "without_covid", study.loc[~covid]),
+                ("log", "without_covid", study.loc[~covid]),
+            ):
+                scores.append(score_densities(part, h, scale, variant).assign(asset=asset))
             coverage.append(coverage_scores(study, h).assign(asset=asset))
             quintile = pd.qcut(study["sigma"], 5, labels=False).to_numpy()
             groups = {f"vol_q{k + 1}": quintile == k for k in range(5)}

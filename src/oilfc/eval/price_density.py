@@ -57,7 +57,10 @@ def price_density_study(
     design = har_design(returns, panel["ovx"].reindex(returns.index).shift(1)).join(
         leverage_design(returns)
     )
-    target_vol = np.log(forward_realized_vol(returns, h))
+    # A 1-day realised volatility is the absolute return, whose log is undefined on flat days, so the
+    # 1-day scale comes from the 5-day volatility model (annualised, then scaled by the horizon).
+    vol_h = max(h, 5)
+    target_vol = np.log(forward_realized_vol(returns, vol_h))
     levels = np.array(QUANTILES)
 
     out = []
@@ -74,7 +77,7 @@ def price_density_study(
         log_vol = forecast_log_linear(
             design,
             target_vol,
-            [(np.arange(cut - h), np.arange(n))],
+            [(np.arange(cut - vol_h), np.arange(n))],
             VOL_COLS,
             variance_correction=True,
         )
@@ -117,45 +120,53 @@ def _quantile_matrix(study: pd.DataFrame, method: str) -> np.ndarray:
     return study[quantile_columns(method)].to_numpy()
 
 
-def density_losses(study: pd.DataFrame, method: str) -> pd.DataFrame:
-    """Per-origin losses of one method on the price scale: summed pinball over the levels, the 90 percent
-    interval score and a CRPS approximated from the quantile grid (twice the mean pinball loss).
+def density_losses(study: pd.DataFrame, method: str, scale: str = "price") -> pd.DataFrame:
+    """Per-origin losses of one method: summed pinball over the levels, the 90 percent interval score and a
+    CRPS approximated from the quantile grid (twice the mean pinball loss).
 
-    The grid has 7 levels, so the CRPS is coarse and is used to rank methods on the same grid only.
+    scale="price" scores the quantiles in dollars. scale="log" scores log(quantile / last price) against
+    the realised log change: quantile losses are invariant to the monotone transform, so this is a valid
+    score of the same quantiles, and it is not dominated by the few origins where a volatility spike makes
+    a dollar quantile enormous. The grid has 7 levels, so the CRPS is coarse and ranks methods on the same
+    grid only.
     """
     q = _quantile_matrix(study, method)
     y = study["actual"].to_numpy()[:, None]
+    if scale == "log":
+        p = study["price"].to_numpy()[:, None]
+        q, y = np.log(q / p), np.log(y / p)
+    elif scale != "price":
+        raise ValueError(scale)
     pin = pinball(y, q, np.array(QUANTILES)[None, :])
     lo, hi = q[:, QUANTILES.index(0.05)], q[:, QUANTILES.index(0.95)]
     yy = y[:, 0]
     interval = (hi - lo) + 20 * np.maximum(lo - yy, 0) + 20 * np.maximum(yy - hi, 0)
     return pd.DataFrame(
-        {
-            "pinball": pin.sum(axis=1),
-            "interval_90": interval,
-            "crps_grid": 2 * pin.mean(axis=1),
-        },
+        {"pinball": pin.sum(axis=1), "interval_90": interval, "crps_grid": 2 * pin.mean(axis=1)},
         index=study.index,
     )
 
 
-def score_densities(study: pd.DataFrame, h: int) -> pd.DataFrame:
+def score_densities(
+    study: pd.DataFrame, h: int, scale: str = "price", variant: str = "full"
+) -> pd.DataFrame:
     """Mean losses of each method, the ratio to `student_t` and the one-sided Harvey-corrected
     Diebold-Mariano p-value that the method has the lower pinball loss than `student_t`.
 
+    `study` is scored as given; `variant` only labels the rows (for example a window without an episode).
     Loss scores carry no claim in protocol v3; they are descriptive.
     """
-    base = density_losses(study, "student_t")
+    base = density_losses(study, "student_t", scale)
     rows = []
     for method in METHODS:
-        loss = density_losses(study, method)
-        row = {"method": method, "h": h, "n": len(study)}
+        loss = density_losses(study, method, scale)
+        row = {"method": method, "h": h, "scale": scale, "variant": variant, "n": len(study)}
         for col in loss.columns:
             row[col] = float(loss[col].mean())
             row[f"{col}_ratio"] = float(loss[col].mean() / base[col].mean())
         row["p_pinball_hln"] = (
             float("nan")
-            if method == "student_t"
+            if method == "student_t" or len(study) <= 3 * h
             else dm_better_p(base["pinball"].to_numpy(), loss["pinball"].to_numpy(), h)
         )
         row["crossing_rate"] = float(study["crossed"].mean()) if method == "lgbm_conformal" else 0.0
