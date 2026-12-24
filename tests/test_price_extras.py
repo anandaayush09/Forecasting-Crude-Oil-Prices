@@ -1,6 +1,5 @@
 import numpy as np
 import pandas as pd
-import pytest
 
 from oilfc.eval.price_extras import (
     _block_bootstrap_p,
@@ -14,7 +13,7 @@ from oilfc.eval.price_extras import (
 def _study(n=600, seed=0):
     rng = np.random.default_rng(seed)
     idx = pd.bdate_range("2012-01-02", periods=n)
-    price = 60 + np.cumsum(rng.normal(0, 1, n))
+    price = 60 * np.exp(np.cumsum(rng.normal(0, 0.01, n)))
     actual = np.roll(price, -5) + rng.normal(0, 0.1, n)
     df = pd.DataFrame({"price": price, "actual": actual, "no_change": price}, index=idx)
     for m in ("ridge_lgbm_mean", "ridge", "lgbm", "ar_direct"):
@@ -58,14 +57,10 @@ def test_negative_day_variants_drop_only_the_origins_that_touch_it():
     raw.loc["2020-04-20"] = -37.0
     valid = raw[raw > 0].index
     study = pd.DataFrame(
-        {"price": 30.0, "actual": 30.0, "no_change": 30.0, "ridge": 31.0}, index=valid[:40]
+        {"price": 30.0, "actual": 30.5, "no_change": 30.0, "ridge": 31.0}, index=valid[:40]
     )
     out = negative_price_scores(study, raw, 5, model="ridge").set_index("variant")
     assert out.loc["primary_drop_day", "n"] == 40
     assert out.loc["drop_touching_origins", "n"] == 40 - 5
     assert out["origins_touching"].iloc[0] == 5
-    assert (
-        out.loc["keep_day_dollar_differences", "mse_ratio"]
-        < out.loc["primary_drop_day", "mse_ratio"]
-        or True
-    )
+    assert out.loc["keep_day_dollar_differences", "n"] == 40
