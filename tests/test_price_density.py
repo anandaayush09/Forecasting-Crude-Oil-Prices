@@ -82,3 +82,18 @@ def test_log_scale_losses_do_not_blow_up_when_one_quantile_is_enormous():
     assert price.iloc[0] > 1e8 and log.iloc[0] < 1
     with pytest.raises(ValueError):
         density_losses(df, "student_t", "euro")
+
+
+def test_without_lgbm_the_scale_densities_are_unchanged_and_clipping_bounds_the_scale(study):
+    fast = price_density_study(_panel(), "brent", 5, START, HOLDOUT, with_lgbm=False)
+    assert not any(c.startswith("lgbm_conformal") for c in fast.columns)
+    cols = quantile_columns("student_t") + quantile_columns("filtered_hist")
+    pd.testing.assert_frame_equal(fast[cols], study[cols])
+
+    p = _panel()
+    p.loc[pd.Timestamp("2019-06-03"), "brent_spot"] *= (
+        0.01  # a crash and rebound to extrapolate from
+    )
+    loose = price_density_study(p, "brent", 5, START, HOLDOUT, with_lgbm=False)
+    tight = price_density_study(p, "brent", 5, START, HOLDOUT, clip_vol=True, with_lgbm=False)
+    assert tight["sigma"].max() < loose["sigma"].max()

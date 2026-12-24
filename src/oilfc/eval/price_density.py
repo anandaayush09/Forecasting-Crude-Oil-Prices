@@ -36,6 +36,8 @@ def price_density_study(
     test_start="2012-01-01",
     holdout_start="2025-07-01",
     n_jobs: int = 1,
+    clip_vol: bool = False,
+    with_lgbm: bool = True,
 ) -> pd.DataFrame:
     """Backtest of the price densities for one asset and horizon (trading days).
 
@@ -43,6 +45,10 @@ def price_density_study(
     forecast for the horizon, as a return standard deviation), `df` (fitted t degrees of freedom),
     `crossed` and the quantile columns of every method in METHODS. Information timing as in
     `oilfc.eval.price_study.price_study`: a month is fitted on rows whose target was realised before it.
+
+    clip_vol: clip the volatility regression's prediction to the range of its training targets, so one
+    extreme input cannot extrapolate (B-014); off by default. with_lgbm=False skips the boosted quantiles
+    (the slow part) and leaves their columns out.
     """
     panel = development_only(panel, holdout_start)
     price, returns = clean_prices(panel, asset)
@@ -80,6 +86,7 @@ def price_density_study(
             [(np.arange(cut - vol_h), np.arange(n))],
             VOL_COLS,
             variance_correction=True,
+            clip_to_train_range=clip_vol,
         )
         sigma = np.exp(log_vol.to_numpy()) * np.sqrt(h / TRADING_DAYS)
         z = y[rows] / sigma[rows]
@@ -89,12 +96,18 @@ def price_density_study(
         student = stats.t.ppf(levels, df, 0, scale)[None, :] * s
         hist = np.quantile(z, levels)[None, :] * s
 
-        both = pd.concat([X.iloc[val], X.iloc[in_month]])
-        raw = np.empty((len(in_month), len(levels)))
-        for j, q in enumerate(levels):
-            pred = _lgbm(X.iloc[fit], y[fit], both, objective="quantile", alpha=q, n_jobs=n_jobs)
-            raw[:, j] = pred[len(val) :] + tracked_quantile(y[val] - pred[: len(val)], q)
-        crossed = (np.diff(raw, axis=1) < 0).any(axis=1)
+        methods = [("student_t", student), ("filtered_hist", hist)]
+        crossed = np.zeros(len(in_month), dtype=bool)
+        if with_lgbm:
+            both = pd.concat([X.iloc[val], X.iloc[in_month]])
+            raw = np.empty((len(in_month), len(levels)))
+            for j, q in enumerate(levels):
+                pred = _lgbm(
+                    X.iloc[fit], y[fit], both, objective="quantile", alpha=q, n_jobs=n_jobs
+                )
+                raw[:, j] = pred[len(val) :] + tracked_quantile(y[val] - pred[: len(val)], q)
+            crossed = (np.diff(raw, axis=1) < 0).any(axis=1)
+            methods.append(("lgbm_conformal", np.sort(raw, axis=1)))
 
         data = {
             "price": now,
@@ -103,11 +116,7 @@ def price_density_study(
             "df": df,
             "crossed": crossed,
         }
-        for method, log_q in (
-            ("student_t", student),
-            ("filtered_hist", hist),
-            ("lgbm_conformal", np.sort(raw, axis=1)),
-        ):
+        for method, log_q in methods:
             for j, col in enumerate(quantile_columns(method)):
                 data[col] = now * np.exp(log_q[:, j])
         out.append(pd.DataFrame(data, index=X.index[in_month]))
