@@ -38,7 +38,7 @@ def non_overlapping_ratios(study: pd.DataFrame, model: str, h: int) -> np.ndarra
     return np.array([se[k::h].mean() / se_base[k::h].mean() for k in range(h)])
 
 
-def robustness_cell(study: pd.DataFrame, h: int, m: int) -> pd.DataFrame:
+def robustness_cell(study: pd.DataFrame, h: int, m: int, models=MODELS[1:]) -> pd.DataFrame:
     """One row per model other than no_change for one asset and horizon.
 
     m: the fixed-smoothing bandwidth of the cell (the one of the primary table). `p_logret` is the
@@ -51,7 +51,7 @@ def robustness_cell(study: pd.DataFrame, h: int, m: int) -> pd.DataFrame:
     se_base_log = ((log_base - log_actual) ** 2).to_numpy()
     se_base = ((study["no_change"] - study["actual"]) ** 2).to_numpy()
     rows = []
-    for model in MODELS[1:]:
+    for model in models:
         se_log = ((np.log(study[model] / study["price"]) - log_actual) ** 2).to_numpy()
         se = ((study[model] - study["actual"]) ** 2).to_numpy()
         offsets = non_overlapping_ratios(study, model, h)
@@ -78,18 +78,19 @@ def robustness_cell(study: pd.DataFrame, h: int, m: int) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def across_models(study: pd.DataFrame, h: int, reps: int = 1000, seed: int = 0) -> pd.DataFrame:
+def across_models(
+    study: pd.DataFrame, h: int, reps: int = 1000, seed: int = 0, models=MODELS[1:]
+) -> pd.DataFrame:
     """SPA p against no_change and the 90 percent model confidence set on squared price errors.
 
     The bootstrap block length is h. `spa_p` is the same in every row of a cell: a small value means at
     least one model beats no_change.
     """
     losses = pd.DataFrame(
-        {model: (study[model] - study["actual"]) ** 2 for model in MODELS}, index=study.index
+        {model: (study[model] - study["actual"]) ** 2 for model in ("no_change", *models)},
+        index=study.index,
     )
-    spa = spa_pvalue(
-        losses["no_change"], losses[list(MODELS[1:])], block_size=h, reps=reps, seed=seed
-    )
+    spa = spa_pvalue(losses["no_change"], losses[list(models)], block_size=h, reps=reps, seed=seed)
     mcs = model_confidence_set(losses, block_size=h, reps=reps, seed=seed)
     out = mcs.rename_axis("model").reset_index()
     out.insert(1, "h", h)

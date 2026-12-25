@@ -121,7 +121,7 @@ def price_study(
     return pd.concat(out)
 
 
-def score_cell(study: pd.DataFrame, h: int, reps: int = 20000) -> pd.DataFrame:
+def score_cell(study: pd.DataFrame, h: int, reps: int = 20000, models=MODELS[1:]) -> pd.DataFrame:
     """Price MSE and MAE of every model against no_change on the origins of one cell.
 
     Ratios below 1 favour the model. `p_fixed_m` is the one-sided Coroneo-Iacone p-value that the model has
@@ -133,7 +133,7 @@ def score_cell(study: pd.DataFrame, h: int, reps: int = 20000) -> pd.DataFrame:
     base_se = (study["no_change"] - study["actual"]) ** 2
     base_ae = (study["no_change"] - study["actual"]).abs()
     rows = []
-    for model in MODELS[1:]:
+    for model in models:
         se = (study[model] - study["actual"]) ** 2
         ae = (study[model] - study["actual"]).abs()
         rows.append(

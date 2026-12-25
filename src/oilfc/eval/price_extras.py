@@ -30,7 +30,12 @@ def _ratio_and_p(study: pd.DataFrame, model: str, h: int, base: str = "no_change
     }
 
 
-def futures_scores(study: pd.DataFrame, panel: pd.DataFrame, h: int) -> pd.DataFrame:
+def futures_scores(
+    study: pd.DataFrame,
+    panel: pd.DataFrame,
+    h: int,
+    models=("drift", "ar_direct", "ridge", "lgbm", "ridge_lgbm_mean"),
+) -> pd.DataFrame:
     """WTI futures as a benchmark on the origins where both it and the model exist (h = 22 or 66 only).
 
     The forecast of the price h days ahead is the settlement of contract 1 (h = 22) or 4 (h = 66) on the
@@ -43,10 +48,7 @@ def futures_scores(study: pd.DataFrame, panel: pd.DataFrame, h: int) -> pd.DataF
         (panel[f"{col}_age"].reindex(study.index) == 0) & (fut > 0) & (study.index <= FUTURES_END)
     )
     common = study.loc[fresh].assign(futures=fut[fresh])
-    rows = [
-        {"model": m, "h": h, **_ratio_and_p(common, m, h)}
-        for m in ("futures", "drift", "ar_direct", "ridge", "lgbm", "ridge_lgbm_mean")
-    ]
+    rows = [{"model": m, "h": h, **_ratio_and_p(common, m, h)} for m in ("futures", *models)]
     return pd.DataFrame(rows)
 
 
