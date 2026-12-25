@@ -1,3 +1,7 @@
+import subprocess
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from test_live_price import _panel
@@ -46,3 +50,10 @@ def test_the_validation_fit_is_purged_and_refits_are_yearly(monkeypatch):
     for fit, everything in zip(sizes[::2], sizes[1::2], strict=True):
         assert everything - fit == module.VAL_ROWS + 5
     assert (out["mlp"] == out["price"]).all()
+
+
+def test_the_job_script_loads_without_arch():
+    """Jobs run on an offline Kaggle image that has no `arch`."""
+    script = Path(__file__).parents[1] / "experiments" / "price_study_deep.py"
+    code = f"import runpy, sys; sys.modules['arch'] = None; runpy.run_path({str(script)!r})"
+    subprocess.run([sys.executable, "-c", code], check=True)

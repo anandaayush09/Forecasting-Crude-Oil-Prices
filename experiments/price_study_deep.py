@@ -30,7 +30,6 @@ from oilfc.eval.price_extras import (  # noqa: E402
     futures_scores,
     negative_price_scores,
 )
-from oilfc.eval.price_robustness import across_models, robustness_cell  # noqa: E402
 from oilfc.eval.price_study import MODELS, clean_prices, score_cell  # noqa: E402
 
 PRED = ROOT / "results" / "price_study"
@@ -69,6 +68,9 @@ def run_job(asset: str, h: int, model: str, device="cpu", out: Path = PRED, smok
 
 def score(out: Path = PRED) -> None:
     """Scores of both models in all 10 cells from the job files in `out`."""
+    # imported here because it needs `arch`, which the offline Kaggle image that runs the jobs lacks
+    from oilfc.eval.price_robustness import across_models, robustness_cell
+
     panel = load_panel()
     bandwidth = pd.read_csv(TABLES / "price_study_primary.csv").groupby(["asset", "h"])["m"].first()
     every = (*MODELS[1:], *DEEP_MODELS)
