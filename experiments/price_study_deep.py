@@ -122,7 +122,9 @@ def score(out: Path = PRED) -> None:
     new = new[new["model"].isin(DEEP_MODELS)].assign(
         spec=SPEC, run_date=str(pd.Timestamp.now().date())
     )
-    pd.concat([pd.read_csv(ledger), new], ignore_index=True).to_csv(ledger, index=False)
+    pd.concat([pd.read_csv(ledger, float_precision="round_trip"), new], ignore_index=True).to_csv(
+        ledger, index=False
+    )
 
     cols = ["asset", "h", "model", "n", "mse_ratio", "p_fixed_m", "mean_weight"]
     print(pd.concat(tables["deep"])[cols].round(3).to_string(index=False))
