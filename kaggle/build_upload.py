@@ -18,6 +18,12 @@ FILES = [
     ROOT / "experiments" / "vol_dl_arch.py",
     ROOT / "experiments" / "vol_dl_pooled.py",
     ROOT / "experiments" / "price_density.py",
+    ROOT / "experiments" / "price_study_deep.py",
+    *(
+        ROOT / "results" / "price_study" / f"{a}_{h}d.csv"  # the origins of the deep price jobs
+        for a in ("brent", "wti")
+        for h in (1, 5, 22, 66, 130)
+    ),
     ROOT / "results" / "dl_arch" / "hparams.json",
     ROOT / "data" / "processed" / "panel_daily.parquet",
     ROOT / "data" / "processed" / "panel_companions.parquet",
@@ -25,7 +31,8 @@ FILES = [
 
 README = """oilfc-residual: code and data for notebooks/kaggle_transformer_residual.ipynb.
 src/oilfc/        research code (pure Python; torch, pandas, scikit-learn, scipy needed; `arch` optional)
-experiments/      vol_residual_seq.py, vol_dl_addendum.py, vol_dl_arch.py, vol_dl_pooled.py and price_density.py (the experiments)
+experiments/      vol_residual_seq.py, vol_dl_addendum.py, vol_dl_arch.py, vol_dl_pooled.py and price_density.py and price_study_deep.py (the experiments)
+results/price_study/  the 10 origin-level price forecasts (price_study_deep.py takes its origins from them)
 results/dl_arch/  hparams.json (tuned before 2012, read by vol_dl_arch.py)
 data/processed/   panel_daily.parquet (Brent, WTI, OVX, VIX, ... with release-date alignment) and
                   panel_companions.parquet (the six Stage B companions and EVZ, dated at availability)

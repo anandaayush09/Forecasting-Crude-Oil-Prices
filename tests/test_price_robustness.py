@@ -50,3 +50,14 @@ def test_across_models_drops_no_change_when_others_are_clearly_better():
     out = across_models(_study(skill=0.5), 5, reps=300).set_index("model")
     assert out["spa_p"].iloc[0] < 0.05
     assert not out.loc["no_change", "in_set"]
+
+
+def test_a_model_identical_to_no_change_does_not_break_the_comparison():
+    rng = np.random.default_rng(1)
+    actual = 70 + rng.normal(0, 2, 300)
+    study = pd.DataFrame(
+        {"actual": actual, "no_change": 70.0, "same": 70.0, "worse": 70 + rng.normal(0, 3, 300)}
+    )
+    out = across_models(study, 1, reps=200, models=("same", "worse")).set_index("model")
+    assert out.loc["same"].equals(out.loc["no_change"])
+    assert set(out.index) == {"no_change", "same", "worse"}

@@ -1,13 +1,15 @@
-"""The deep candidates of the price study (protocol v3): `mlp` and `patch_transformer`, 10 cells.
+"""The deep candidates of the price study (protocol v3): `mlp` and `patch_transformer`, 10 cells each.
 
-    python experiments/price_study_deep.py [--jobs 1] [--device cpu|cuda]
+    python experiments/price_study_deep.py --job brent 22 mlp [--device cuda] [--out DIR] [--smoke]
+    python experiments/price_study_deep.py                      # any missing job, then the scores
 
-Network settings and the split rule were fixed before the first run (`oilfc.eval.price_deep`). Writes
-results/price_study/{asset}_{h}d_deep.csv on the origins of the expanding study (never overwritten), then
-results/tables/price_deep.csv (scores and robustness against no_change), price_across_models_all.csv (SPA
-and model confidence set over all candidates), price_deep_{direction,episodes,negative,futures}.csv, and
-appends to results/tables/trial_ledger.csv. No claim: the primary system is unchanged. Targets end before
-2025-07-01.
+Network settings and the split rule were fixed before the first run (`oilfc.eval.price_deep`). A job writes
+{out}/{asset}_{h}d_{model}.csv on the origins of the expanding study and never overwrites it. The networks
+run on Kaggle (notebooks/kaggle_price_deep.ipynb); copy its files into results/price_study and run the
+script without --job to write results/tables/price_deep.csv (scores and robustness against no_change),
+price_across_models_all.csv (SPA and model confidence set over all candidates),
+price_deep_{direction,episodes,negative,futures}.csv and the trial ledger rows. No claim: the primary
+system is unchanged. Targets end before 2025-07-01. --smoke keeps the last year of origins and one seed.
 """
 
 import argparse
@@ -15,7 +17,6 @@ import sys
 from pathlib import Path
 
 import pandas as pd
-from joblib import Parallel, delayed
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -44,31 +45,43 @@ def load_panel() -> pd.DataFrame:
     return development_only(panel, "2025-07-01")
 
 
-def run_cell(asset: str, h: int, device: str) -> None:
-    """Fit one asset and horizon (trading days) on the origins of the expanding study."""
-    path = PRED / f"{asset}_{h}d_deep.csv"
+def job_file(asset: str, h: int, model: str, out: Path = PRED) -> Path:
+    return out / f"{asset}_{h}d_{model}.csv"
+
+
+def run_job(asset: str, h: int, model: str, device="cpu", out: Path = PRED, smoke=False) -> None:
+    """Fit one model for one asset and horizon (trading days) on the origins of the expanding study."""
+    path = job_file(asset, h, f"{model}_smoke" if smoke else model, out)
     if path.exists():
+        print(f"{path} exists; not overwritten")
         return
     origins = pd.read_csv(PRED / f"{asset}_{h}d.csv", index_col=0, parse_dates=True).index
-    price_deep_study(load_panel(), asset, h, origins, device=device).to_csv(path)
-    print(f"{asset} {h}d done", flush=True)
+    seeds = range(5)
+    if smoke:
+        origins, seeds = origins[origins.year == origins[-1].year], range(1)
+    study = price_deep_study(
+        load_panel(), asset, h, origins, seeds=seeds, device=device, models=(model,)
+    )
+    out.mkdir(parents=True, exist_ok=True)
+    study.to_csv(path)
+    print(f"wrote {path}", flush=True)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--jobs", type=int, default=1)
-    ap.add_argument("--device", default="cpu")
-    args = ap.parse_args()
-    Parallel(n_jobs=args.jobs)(delayed(run_cell)(a, h, args.device) for a, h in CELLS)
-
+def score(out: Path = PRED) -> None:
+    """Scores of both models in all 10 cells from the job files in `out`."""
     panel = load_panel()
     bandwidth = pd.read_csv(TABLES / "price_study_primary.csv").groupby(["asset", "h"])["m"].first()
     every = (*MODELS[1:], *DEEP_MODELS)
     tables = {n: [] for n in ("deep", "across", "direction", "episodes", "negative", "futures")}
     for asset, h in CELLS:
         base = pd.read_csv(PRED / f"{asset}_{h}d.csv", index_col=0, parse_dates=True)
-        deep = pd.read_csv(PRED / f"{asset}_{h}d_deep.csv", index_col=0, parse_dates=True)
-        study = base.join(deep[[c for m in DEEP_MODELS for c in (m, f"weight_{m}")]])
+        deep = [
+            pd.read_csv(job_file(asset, h, m, out), index_col=0, parse_dates=True)[
+                [m, f"weight_{m}"]
+            ]
+            for m in DEEP_MODELS
+        ]
+        study = base.join(deep)
         if study[list(DEEP_MODELS)].isna().any().any():
             raise ValueError(f"{asset} {h}d: the deep file does not cover every origin")
         scores = score_cell(study, h, models=DEEP_MODELS)
@@ -111,6 +124,23 @@ def main():
 
     cols = ["asset", "h", "model", "n", "mse_ratio", "p_fixed_m", "mean_weight"]
     print(pd.concat(tables["deep"])[cols].round(3).to_string(index=False))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--job", nargs=3, metavar=("ASSET", "H", "MODEL"))
+    ap.add_argument("--device", default="cpu")
+    ap.add_argument("--out", type=Path, default=PRED)
+    ap.add_argument("--smoke", action="store_true")
+    args = ap.parse_args()
+    if args.job:
+        asset, h, model = args.job
+        run_job(asset, int(h), model, args.device, args.out, args.smoke)
+        return
+    for asset, h in CELLS:
+        for model in DEEP_MODELS:
+            run_job(asset, h, model, args.device, args.out)
+    score(args.out)
 
 
 if __name__ == "__main__":

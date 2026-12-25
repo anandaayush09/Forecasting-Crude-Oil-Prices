@@ -90,9 +90,21 @@ def across_models(
         {model: (study[model] - study["actual"]) ** 2 for model in ("no_change", *models)},
         index=study.index,
     )
-    spa = spa_pvalue(losses["no_change"], losses[list(models)], block_size=h, reps=reps, seed=seed)
-    mcs = model_confidence_set(losses, block_size=h, reps=reps, seed=seed)
-    out = mcs.rename_axis("model").reset_index()
+    # A model whose weight was always 0 is no_change itself, and the bootstrap cannot compare identical
+    # series: compare each distinct one and give its copies the same result.
+    same = {m: next(k for k in losses if losses[k].equals(losses[m])) for m in losses}
+    distinct = losses[list(dict.fromkeys(same.values()))]
+    spa = spa_pvalue(
+        distinct["no_change"],
+        distinct.drop(columns="no_change"),
+        block_size=h,
+        reps=reps,
+        seed=seed,
+    )
+    mcs = model_confidence_set(distinct, block_size=h, reps=reps, seed=seed)
+    out = (
+        mcs.loc[list(same.values())].set_axis(list(same), axis=0).rename_axis("model").reset_index()
+    )
     out.insert(1, "h", h)
     out["spa_p"] = spa
     return out

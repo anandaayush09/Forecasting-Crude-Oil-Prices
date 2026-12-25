@@ -35,8 +35,9 @@ def price_deep_study(
     seeds=range(5),
     epochs: int = 80,
     device: str = "cpu",
+    models=DEEP_MODELS,
 ) -> pd.DataFrame:
-    """Forecasts of both networks at `origins` (sorted dates, h in trading days).
+    """Forecasts of the networks in `models` at `origins` (sorted dates, h in trading days).
 
     Returns a frame indexed by origin with `price`, `actual`, and per model its price forecast and
     `weight_{model}`. Information timing: inputs are public by the close of the origin, and a year's nets
@@ -67,7 +68,7 @@ def price_deep_study(
             raise ValueError(f"{asset} h={h} {year}: only {len(rows)} training rows")
         now = values[pos]
         cols = {"price": now, "actual": now * np.exp(y[pos])}
-        for name in DEEP_MODELS:
+        for name in models:
             kwargs = dict(
                 arch=ARCH[name], seq_len=SEQ_LEN, n_channels=X.shape[1], seeds=seeds,
                 epochs=epochs, device=device, **NET,
