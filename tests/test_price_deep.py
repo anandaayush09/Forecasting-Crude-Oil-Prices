@@ -4,10 +4,12 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 from test_live_price import _panel
 
-from oilfc.eval import price_deep as module
-from oilfc.eval.price_deep import DEEP_MODELS, price_deep_study
+pytest.importorskip("torch", reason="the deep-learning tests need requirements-dl.txt")
+from oilfc.eval import price_deep as module  # noqa: E402
+from oilfc.eval.price_deep import DEEP_MODELS, price_deep_study  # noqa: E402
 
 
 def _origins(start, end):
