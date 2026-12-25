@@ -46,6 +46,7 @@ def price_study(
     h: int,
     test_start="2012-01-01",
     holdout_start="2025-07-01",
+    window: int | None = None,
 ) -> pd.DataFrame:
     """Backtest of the price study for one asset and horizon (trading days).
 
@@ -54,6 +55,10 @@ def price_study(
     `weight_lgbm`, and one price forecast column per model in MODELS. Origins start at `test_start`, have
     every input complete and a target before `holdout_start`. Information timing: a row's inputs are public
     by the close of its date; the fit for a month uses only rows whose target was realised before that month.
+
+    window: None for the expanding window. A number keeps only the last `window` such rows at each refit; the
+    last quarter of them chooses the shrinkage weights and the rest, less h purged rows, fits, with no
+    500-row minimum.
     """
     panel = development_only(panel, holdout_start)
     price, returns = clean_prices(panel, asset)
@@ -64,14 +69,21 @@ def price_study(
     month = X.index.to_period("M")
     origin_ok = complete & np.isfinite(y) & (X.index >= pd.Timestamp(test_start))
 
+    n_val = window // 4 if window else VAL_ROWS
+    min_fit = 1 if window else MIN_FIT_ROWS
+
     out = []
     for m in pd.unique(month[origin_ok]):
         in_month = np.flatnonzero(origin_ok & (month == m))
         cut = int(np.argmax(month == m))
         rows = np.flatnonzero(complete[: max(cut - h, 0)])
-        val = rows[-VAL_ROWS:]
+        if window:
+            if len(rows) < window:
+                continue
+            rows = rows[-window:]
+        val = rows[-n_val:]
         fit = rows[rows < val[0] - h] if len(val) else rows
-        if len(val) < VAL_ROWS or len(fit) < MIN_FIT_ROWS:
+        if len(val) < n_val or len(fit) < min_fit:
             continue
         Xo = X.iloc[in_month]
         now = values[in_month]

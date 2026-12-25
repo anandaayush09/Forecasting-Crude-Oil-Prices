@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 from test_live_price import _panel
 
+from oilfc.eval import price_study as module
 from oilfc.eval.price_study import MODELS, price_study
 from oilfc.live.price import price_forecast
 
@@ -54,3 +55,31 @@ def test_scores_have_every_model_and_a_ratio_of_one_for_a_copy_of_no_change(stud
     assert set(s.index) == set(MODELS[1:])
     assert s.loc["drift", "mse_ratio"] == pytest.approx(1.0)
     assert (s["n"] == len(study)).all()
+
+
+def test_a_short_window_uses_its_last_rows_and_validates_on_the_last_quarter(monkeypatch):
+    val_sizes, train_sizes = set(), set()
+    weight, ridge = module._weight, module._ridge
+
+    def spy_weight(pred, price, target):
+        val_sizes.add(len(price))
+        return weight(pred, price, target)
+
+    def spy_ridge(alpha, X, y, Xnew):
+        train_sizes.add(len(X))
+        return ridge(alpha, X, y, Xnew)
+
+    monkeypatch.setattr(module, "_weight", spy_weight)
+    monkeypatch.setattr(module, "_ridge", spy_ridge)
+    s = price_study(
+        _panel(), "brent", 5, test_start="2021-01-01", holdout_start="2021-06-01", window=252
+    )
+    assert val_sizes == {63}
+    assert train_sizes == {252 - 63 - 5, 252}  # fit before the purge, then the whole window
+
+    price = _panel()["brent_spot"]
+    y = np.log(price.shift(-5) / price)
+    origin = s.index[-1]
+    cut = price.index.searchsorted(origin.replace(day=1))
+    drift = price[origin] * np.exp(y.iloc[cut - 5 - 252 : cut - 5].mean())
+    assert s.loc[origin, "drift"] == pytest.approx(drift)
