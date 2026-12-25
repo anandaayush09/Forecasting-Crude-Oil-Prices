@@ -634,3 +634,140 @@ Sample A: no futures, test 2012-01 to 2025-06. Sample B: futures included, test 
 | WTI 5d | 337 | 22.9 | 0.2 | 18.0 | 0.23 | 26.3 | 0.19 | 17.2 | 0.22 | 22.1 | 0.19 |
 | WTI 22d | 320 | 41.8 | 0.28 | 27.6 | 0.47 | 36.6 | 0.39 | 29.3 | 0.41 | 34.2 | 0.36 |
 | WTI 66d | 276 | 72.2 | 0.27 | 37.4 | 0.29 | 40.2 | 0.27 | 34.2 | 0.29 | 37.5 | 0.3 |
+
+**Re-run with the defect fixed: Headline against HAR by estimation window (gain > 0: headline better; p: Diebold-Mariano)**
+
+| cell | expanding gain % | expanding p | rolling_1000 gain % | rolling_1000 p | rolling_504 gain % | rolling_504 p | rolling_252 gain % | rolling_252 p |
+|---|---|---|---|---|---|---|---|---|
+| BRENT 5d | 15.0 | 0.001 | 15.5 | 0.006 | 13.0 | 0.041 | 0.8 | 0.918 |
+| BRENT 22d | 19.7 | 0.019 | 23.1 | 0.01 | 39.3 | 0.181 | 19.2 | 0.369 |
+| BRENT 66d | -1.8 | 0.78 | 8.9 | 0.236 | 13.1 | 0.151 | 36.0 | 0.278 |
+| WTI 5d | 17.9 | 0.001 | 22.9 | 0.003 | 24.5 | 0.009 | 20.1 | 0.088 |
+| WTI 22d | 24.6 | 0.041 | 35.3 | 0.079 | 43.5 | 0.19 | 38.9 | 0.255 |
+| WTI 66d | 4.1 | 0.26 | 19.8 | 0.287 | 1.2 | 0.555 | 0.8 |  |
+
+**Re-run with the defect fixed: HAR + OVX(t-1) against HAR by estimation window, and whether the 90% MCS of the four HAR variants drops HAR**
+
+| cell | expanding gain % | expanding p | expanding HAR out of MCS | rolling_1000 gain % | rolling_1000 p | rolling_1000 HAR out of MCS | rolling_504 gain % | rolling_504 p | rolling_504 HAR out of MCS | rolling_252 gain % | rolling_252 p | rolling_252 HAR out of MCS |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BRENT 5d | 12.0 | 0.0 | True | 13.4 | 0.018 | True | 13.5 | 0.032 | True | 6.3 | 0.081 | False |
+| BRENT 22d | 17.5 | 0.016 | True | 18.3 | 0.012 | True | 27.6 | 0.13 | True | -20.1 | 0.499 | False |
+| BRENT 66d | -4.8 | 0.607 | False | 10.0 | 0.304 | False | 21.0 | 0.249 | False | 3.8 | 0.599 | False |
+| WTI 5d | 13.2 | 0.001 | True | 18.7 | 0.005 | True | 20.3 | 0.014 | True | 25.2 | 0.028 | True |
+| WTI 22d | 19.6 | 0.054 | True | 28.8 | 0.107 | False | 34.8 | 0.192 | False | 35.9 | 0.252 | False |
+| WTI 66d | 1.7 | 0.657 | False | 15.9 | 0.343 | False | 11.3 | 0.419 | False | -8.9 | 0.217 | False |
+
+**Re-run with the defect fixed: Headline against its five comparators: tests significant by window**
+
+| window | p < 0.05 (of 30) | Holm p < 0.05 (of 30) |
+|---|---|---|
+| expanding | 21 | 14 |
+| rolling_1000 | 9 | 1 |
+| rolling_504 | 7 | 0 |
+| rolling_252 | 2 | 1 |
+
+**Re-run with the defect fixed: deep-learning addendum: QLIKE gain over the headline benchmark (> 0: better), Holm p over 36 tests, SPA p per cell**
+
+| cell | ridge_window gain % | ridge_window Holm p | mlp_seq gain % | mlp_seq Holm p | gru_seq gain % | gru_seq Holm p | transformer_seq gain % | transformer_seq Holm p | transformer_eqw gain % | transformer_eqw Holm p | transformer_gate gain % | transformer_gate Holm p | placebo_shuffled_ovx gain % | placebo_shuffled_ovx Holm p | SPA p (cell) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BRENT 22d | -4.55 | 1.0 | -2.09 | 1.0 | -0.72 | 1.0 | -1.71 | 1.0 | -0.04 | 1.0 | -1.13 | 1.0 | -2.78 |  | 0.623 |
+| BRENT 5d | -2.21 | 1.0 | -5.02 | 1.0 | 0.07 | 1.0 | 0.03 | 1.0 | 0.4 | 1.0 | 0.09 | 1.0 | -0.12 |  | 0.391 |
+| BRENT 66d | 2.76 | 1.0 | 1.97 | 1.0 | 4.51 | 1.0 | 4.88 | 1.0 | 2.98 | 1.0 | 3.01 | 1.0 | 4.88 |  | 0.253 |
+| WTI 22d | 0.25 | 1.0 | -6.72 | 1.0 | -7.22 | 1.0 | -0.99 | 1.0 | 0.51 | 1.0 | -3.46 | 1.0 | -2.68 |  | 0.706 |
+| WTI 5d | -2.05 | 1.0 | -4.85 | 1.0 | -2.25 | 1.0 | -2.61 | 1.0 | -0.44 | 1.0 | 0.63 | 1.0 | -2.58 |  | 0.389 |
+| WTI 66d | -1.32 | 1.0 | -2.65 | 1.0 | -3.77 | 1.0 | -3.86 | 1.0 | -1.62 | 1.0 | -0.47 | 1.0 | -3.48 |  | 0.944 |
+
+**Re-run with the defect fixed: tuned architectures: QLIKE gain over the headline benchmark (> 0: better), Holm p over 36 tests, SPA p per cell**
+
+| cell | nhits gain % | nhits Holm p | tide gain % | tide Holm p | itransformer gain % | itransformer Holm p | tcn gain % | tcn Holm p | tft gain % | tft Holm p | informer gain % | informer Holm p | ridge_window gain % | ridge_window Holm p | SPA p (cell) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BRENT 22d | -3.3 | 1.0 | 4.17 | 1.0 | 1.72 | 1.0 | 3.26 | 1.0 | 4.61 | 1.0 | -1.75 | 1.0 | 1.69 |  | 0.289 |
+| BRENT 5d | 0.07 | 1.0 | -0.55 | 1.0 | -0.1 | 1.0 | -0.21 | 1.0 | -0.26 | 1.0 | -0.55 | 1.0 | -1.37 |  | 0.57 |
+| BRENT 66d | 7.11 | 1.0 | 12.97 | 1.0 | 7.15 | 1.0 | 5.99 | 1.0 | 9.32 | 1.0 | 3.72 | 1.0 | 3.42 |  | 0.191 |
+| WTI 22d | -2.36 | 1.0 | -0.6 | 1.0 | 5.35 | 1.0 | -0.37 | 1.0 | 4.8 | 1.0 | 2.76 | 1.0 | 10.47 |  | 0.275 |
+| WTI 5d | -3.38 | 1.0 | -1.48 | 1.0 | -2.3 | 1.0 | -2.87 | 1.0 | -2.72 | 1.0 | -5.8 | 1.0 | -0.25 |  | 0.892 |
+| WTI 66d | -1.21 | 1.0 | 0.15 | 1.0 | 4.23 | 1.0 | -0.36 | 1.0 | 4.31 | 1.0 | -3.71 | 1.0 | 2.04 |  | 0.226 |
+
+**Re-run with the defect fixed: pooled nets (the one Holm-significant cell reflects a weaker per-asset reference, not a gain over the headline; ADR 0004): QLIKE gain over the per-asset net of Stage A (> 0: better), Holm p over 12 tests, gain over the headline outside the family, SPA p per cell**
+
+| cell | pooled_mlp gain vs per-asset % | pooled_mlp Holm p | pooled_mlp gain vs headline % | pooled_transformer gain vs per-asset % | pooled_transformer Holm p | pooled_transformer gain vs headline % | SPA p (cell) |
+|---|---|---|---|---|---|---|---|
+| BRENT 22d | 8.96 | 0.274 | 7.06 | 6.0 | 0.368 | 4.39 | 0.026 |
+| BRENT 5d | 4.59 | 0.001 | -0.19 | -0.48 | 1.0 | -0.45 | 0.0 |
+| BRENT 66d | 13.39 | 0.817 | 15.09 | 7.26 | 0.817 | 11.79 | 0.108 |
+| WTI 22d | 7.52 | 0.454 | 1.31 | -1.77 | 1.0 | -2.78 | 0.071 |
+| WTI 5d | 2.92 | 0.17 | -1.78 | -0.48 | 1.0 | -3.11 | 0.007 |
+| WTI 66d | 1.53 | 0.966 | -1.08 | 1.57 | 1.0 | -2.23 | 0.264 |
+
+**Re-run with the defect fixed: residual models on the HAR + OVX anchor (Brent, 22 days)**
+
+| model | qlike | mse_logvol | mse_gain_vs_anchor_pct | qlike_gain_vs_anchor_pct | dm_p_mse_vs_anchor | dm_p_qlike_vs_anchor | mean_alpha | share_alpha_zero | mcs_pvalue | in_set |
+|---|---|---|---|---|---|---|---|---|---|---|
+| ridge | 0.2386 | 0.1165 | 0.012 | 8.9563 | 0.9982 | 0.2999 | 0.7519 | 0.105 | 1.0 | True |
+| lgbm | 0.2526 | 0.118 | -1.27 | 3.6293 | 0.7646 | 0.4483 | 0.7565 | 0.0802 | 0.393 | True |
+| mlp | 0.2769 | 0.1388 | -19.1293 | -5.6523 | 0.1829 | 0.3663 | 0.4591 | 0.1416 | 0.124 | True |
+| anchor_har_ovx | 0.2621 | 0.1165 | 0.0 | 0.0 |  |  |  |  | 0.393 | True |
+
+**Price study (protocol v3): squared price error as a ratio to no-change (below 1: better), one-sided p that the primary system ridge_lgbm_mean is better (Holm over 10 tests), and SPA p that any model beats no-change**
+
+| cell | n | drift | ar_direct | ridge | lgbm | mlp | patch_transformer | ridge_lgbm_mean | primary p | primary Holm p | SPA p (all models) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| BRENT 1d | 3417 | 1.001 | 1.003 | 1.004 | 1.007 | 1.003 | 1.004 | 1.004 | 0.852 | 1.0 | 0.998 |
+| BRENT 5d | 3413 | 1.004 | 1.014 | 1.014 | 1.018 | 1.001 | 1.021 | 1.013 | 0.879 | 1.0 | 0.979 |
+| BRENT 22d | 3396 | 1.016 | 1.025 | 1.033 | 1.037 | 1.035 | 1.066 | 1.028 | 0.909 | 1.0 | 0.977 |
+| BRENT 66d | 3352 | 1.042 | 1.087 | 1.04 | 1.043 | 1.056 | 1.03 | 1.027 | 0.715 | 1.0 | 0.993 |
+| BRENT 130d | 3187 | 1.073 | 1.073 | 1.145 | 1.006 | 1.089 | 1.021 | 1.019 | 0.733 | 1.0 | 0.974 |
+| WTI 1d | 3333 | 1.001 | 1.009 | 1.005 | 1.001 | 1.001 | 1.003 | 1.002 | 0.922 | 1.0 | 1.0 |
+| WTI 5d | 3329 | 1.003 | 1.014 | 1.003 | 1.009 | 0.999 | 1.069 | 1.004 | 0.975 | 1.0 | 0.833 |
+| WTI 22d | 3312 | 1.015 | 1.014 | 1.014 | 1.004 | 1.004 | 1.115 | 1.004 | 0.736 | 1.0 | 0.981 |
+| WTI 66d | 3248 | 1.036 | 1.062 | 1.077 | 1.017 | 1.03 | 1.028 | 1.032 | 0.705 | 1.0 | 0.953 |
+| WTI 130d | 3061 | 1.056 | 1.06 | 1.166 | 1.005 | 1.067 | 1.016 | 1.036 | 0.849 | 1.0 | 0.998 |
+
+**Price primary system by estimation window (squared error ratio to no-change, one-sided p)**
+
+| cell | expanding ratio | expanding p | 1000 ratio | 1000 p | 504 ratio | 504 p | 252 ratio | 252 p |
+|---|---|---|---|---|---|---|---|---|
+| BRENT 1d | 1.004 | 0.852 | 1.001 | 0.792 | 1.003 | 0.917 | 1.005 | 0.914 |
+| BRENT 5d | 1.013 | 0.879 | 1.0 | 0.529 | 1.019 | 0.979 | 1.053 | 0.987 |
+| BRENT 22d | 1.028 | 0.909 | 1.046 | 0.95 | 1.069 | 0.994 | 1.242 | 0.958 |
+| BRENT 66d | 1.027 | 0.715 | 1.013 | 0.571 | 2.87 | 0.868 | 1.698 | 0.887 |
+| BRENT 130d | 1.019 | 0.733 | 0.876 | 0.238 | 1.253 | 0.949 | 2.51 | 0.84 |
+| WTI 1d | 1.002 | 0.922 | 1.005 | 0.869 | 1.001 | 0.757 | 1.007 | 0.959 |
+| WTI 5d | 1.004 | 0.975 | 1.014 | 0.883 | 1.011 | 0.946 | 1.03 | 0.95 |
+| WTI 22d | 1.004 | 0.736 | 1.034 | 0.952 | 1.059 | 0.973 | 1.182 | 0.983 |
+| WTI 66d | 1.032 | 0.705 | 0.956 | 0.241 | 1.288 | 0.984 | 1.712 | 0.889 |
+| WTI 130d | 1.036 | 0.849 | 0.918 | 0.295 | 1.3 | 0.962 | 2.026 | 0.851 |
+
+**Price densities: mean log-scale pinball loss as a ratio to the Student-t benchmark (below 1: better), one-sided p, and conditional coverage rejections. Dollar-scale means are not shown: a few April 2020 forecasts, where the volatility model explodes, dominate them (price_density_clip.csv)**
+
+| cell | filtered_hist ratio | filtered_hist p | lgbm_conformal ratio | lgbm_conformal p |
+|---|---|---|---|---|
+| BRENT 1d | 0.998 | 0.004 | 1.032 | 0.997 |
+| BRENT 5d | 0.998 | 0.183 | 1.079 | 1.0 |
+| BRENT 22d | 0.994 | 0.185 | 1.236 | 1.0 |
+| BRENT 66d | 0.997 | 0.433 | 1.337 | 1.0 |
+| BRENT 130d | 1.018 | 0.815 | 1.38 | 0.999 |
+| WTI 1d | 0.998 | 0.002 | 1.037 | 0.991 |
+| WTI 5d | 0.999 | 0.285 | 1.076 | 1.0 |
+| WTI 22d | 0.996 | 0.228 | 1.209 | 1.0 |
+| WTI 66d | 0.992 | 0.339 | 1.348 | 1.0 |
+| WTI 130d | 1.015 | 0.781 | 1.463 | 1.0 |
+
+| method | tests | rejected at 5% (conditional coverage) |
+|---|---|---|
+| filtered_hist | 40 | 33 |
+| lgbm_conformal | 40 | 35 |
+| student_t | 40 | 37 |
+
+**WTI futures against no-change on common origins up to 2024-04 (squared error ratio, one-sided p)**
+
+| model | WTI 22d ratio | WTI 22d p | WTI 66d ratio | WTI 66d p |
+|---|---|---|---|---|
+| futures | 0.983 | 0.036 | 0.918 | 0.074 |
+| drift | 1.016 | 0.971 | 1.036 | 0.958 |
+| ar_direct | 1.011 | 0.679 | 1.064 | 0.987 |
+| ridge | 1.015 | 0.865 | 1.078 | 0.919 |
+| lgbm | 1.005 | 0.625 | 1.019 | 0.6 |
+| mlp | 1.006 | 0.876 | 1.031 | 0.852 |
+| patch_transformer | 1.121 | 0.954 | 1.029 | 0.818 |
+| ridge_lgbm_mean | 1.004 | 0.638 | 1.034 | 0.711 |

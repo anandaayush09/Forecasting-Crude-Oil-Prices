@@ -302,9 +302,9 @@ def fx_summary() -> str:
     return title + nl + nl + md(t) + nl
 
 
-def window_summary() -> str:
+def window_summary(name: str = "window_robustness.csv", note: str = "") -> str:
     """Rolling-window check: headline and HAR + OVX against HAR under four estimation windows."""
-    f = T / "window_robustness.csv"
+    f = T / name
     if not f.exists():
         return ""
     nl = chr(10)
@@ -328,9 +328,9 @@ def window_summary() -> str:
         "p < 0.05 (of 30)": counts["dm_p"].apply(lambda v: int((v < 0.05).sum())),
         "Holm p < 0.05 (of 30)": counts["dm_p_holm"].apply(lambda v: int((v < 0.05).sum())),
     }).loc[order]  # fmt: skip
-    t1 = "**Headline against HAR by estimation window (gain > 0: headline better; p: Diebold-Mariano)**"
-    t2 = "**HAR + OVX(t-1) against HAR by estimation window, and whether the 90% MCS of the four HAR variants drops HAR**"
-    t3 = "**Headline against its five comparators: tests significant by window**"
+    t1 = f"**{note}Headline against HAR by estimation window (gain > 0: headline better; p: Diebold-Mariano)**"
+    t2 = f"**{note}HAR + OVX(t-1) against HAR by estimation window, and whether the 90% MCS of the four HAR variants drops HAR**"
+    t3 = f"**{note}Headline against its five comparators: tests significant by window**"
     return (
         t1 + nl + nl + md(wide("headline_vs_har_bc", False)) + nl + nl
         + t2 + nl + nl + md(wide("har_ovx_vs_har", True)) + nl + nl
@@ -504,9 +504,9 @@ def replication_summary() -> str:
     return title + nl + nl + md(t) + nl
 
 
-def pooled_summary() -> str:
+def pooled_summary(name: str = "dl_pooled.csv", label: str = "Pooled nets (Stage B)") -> str:
     """Stage B pooled nets (ADR 0004 amendment): against their per-asset versions and the headline."""
-    f = T / "dl_pooled.csv"
+    f = T / name
     if not f.exists():
         return ""
     nl = chr(10)
@@ -519,7 +519,7 @@ def pooled_summary() -> str:
         cols[f"{v} Holm p"] = x["dm_p_holm"].round(3)
         cols[f"{v} gain vs headline %"] = x["gain_vs_headline_pct"].round(2)
     spa = d.groupby("cell")["spa_p_cell"].first().round(3).rename("SPA p (cell)")
-    title = "**Pooled nets (Stage B): QLIKE gain over the per-asset net of Stage A (> 0: better), Holm p over 12 tests, gain over the headline outside the family, SPA p per cell**"
+    title = f"**{label}: QLIKE gain over the per-asset net of Stage A (> 0: better), Holm p over 12 tests, gain over the headline outside the family, SPA p per cell**"
     return title + nl + nl + md(pd.DataFrame(cols).join(spa)) + nl
 
 
@@ -548,6 +548,118 @@ def intraday_summary() -> str:
     })  # fmt: skip
     title = "**Intraday realised volatility, WTI (ADR 0009): QLIKE gain over the headline (> 0: better), Holm p over 9 tests, one-sided p that the candidate is worse, SPA p per cell, and two controls outside the family (the headline on the candidates' shorter training sample, and I2 against the range model R3)**"
     return title + nl + nl + md(pd.DataFrame(cols).join(spa).join(ctl)) + nl
+
+
+PRICE_MODELS = [
+    "drift",
+    "ar_direct",
+    "ridge",
+    "lgbm",
+    "mlp",
+    "patch_transformer",
+    "ridge_lgbm_mean",
+]
+PRICE_CELLS = [f"{a} {h}d" for a in ("BRENT", "WTI") for h in (1, 5, 22, 66, 130)]
+
+
+def _price_cells(d: pd.DataFrame) -> pd.DataFrame:
+    return d.assign(cell=d["asset"].str.upper() + " " + d["h"].astype(str) + "d")
+
+
+def price_point_summary() -> str:
+    """Price study (protocol v3): squared error against no-change and the primary system's tests."""
+    files = [T / f"price_{n}.csv" for n in ("study_primary", "deep", "across_models_all")]
+    if not all(f.exists() for f in files):
+        return ""
+    nl = chr(10)
+    primary, deep, across = (_price_cells(pd.read_csv(f)) for f in files)
+    every = pd.concat([primary, deep])
+    t = every.pivot(index="cell", columns="model", values="mse_ratio")[PRICE_MODELS].round(3)
+    x = primary[primary["model"] == "ridge_lgbm_mean"].set_index("cell")
+    t.insert(0, "n", x["n"].astype(int).astype(str))
+    t["primary p"] = x["p_fixed_m"].round(3)
+    t["primary Holm p"] = x["p_holm_primary"].round(3)
+    t["SPA p (all models)"] = across.groupby("cell")["spa_p"].first().round(3)
+    t = t.reindex(PRICE_CELLS)
+    t.index.name, t.columns.name = "cell", None
+    title = (
+        "**Price study (protocol v3): squared price error as a ratio to no-change (below 1: better),"
+        " one-sided p that the primary system ridge_lgbm_mean is better (Holm over 10 tests), and SPA p"
+        " that any model beats no-change**"
+    )
+    return title + nl + nl + md(t) + nl
+
+
+def price_window_summary() -> str:
+    """Price study: the primary system under rolling estimation windows (rows)."""
+    f = T / "price_windows.csv"
+    if not f.exists():
+        return ""
+    nl = chr(10)
+    d = _price_cells(pd.read_csv(f, dtype={"window": str}))
+    d = d[d["model"] == "ridge_lgbm_mean"]
+    cols = {}
+    for w in ("expanding", "1000", "504", "252"):
+        x = d[d["window"] == w].set_index("cell")
+        cols[f"{w} ratio"] = x["mse_ratio"].round(3)
+        cols[f"{w} p"] = x["p_fixed_m"].round(3)
+    t = pd.DataFrame(cols).reindex(PRICE_CELLS)
+    t.index.name = "cell"
+    title = "**Price primary system by estimation window (squared error ratio to no-change, one-sided p)**"
+    return title + nl + nl + md(t) + nl
+
+
+def price_density_summary() -> str:
+    """Price densities: pinball loss against the Student-t benchmark, and coverage rejections."""
+    f, g = T / "price_density_scores.csv", T / "price_density_coverage.csv"
+    if not f.exists() or not g.exists():
+        return ""
+    nl = chr(10)
+    d = _price_cells(pd.read_csv(f))
+    d = d[(d["scale"] == "log") & (d["variant"] == "full")]
+    cols = {}
+    for m in ("filtered_hist", "lgbm_conformal"):
+        x = d[d["method"] == m].set_index("cell")
+        cols[f"{m} ratio"] = x["pinball_ratio"].round(3)
+        cols[f"{m} p"] = x["p_pinball_hln"].round(3)
+    t = pd.DataFrame(cols).reindex(PRICE_CELLS)
+    t.index.name = "cell"
+    cov = pd.read_csv(g).groupby("method")["p_conditional"]
+    tally = pd.DataFrame(
+        {
+            "tests": cov.size(),
+            "rejected at 5% (conditional coverage)": cov.apply(lambda p: int((p < 0.05).sum())),
+        }
+    )
+    title = (
+        "**Price densities: mean log-scale pinball loss as a ratio to the Student-t benchmark (below 1:"
+        " better), one-sided p, and conditional coverage rejections. Dollar-scale means are not shown:"
+        " a few April 2020 forecasts, where the volatility model explodes, dominate them"
+        " (price_density_clip.csv)**"
+    )
+    return title + nl + nl + md(t) + nl + nl + md(tally) + nl
+
+
+def price_futures_summary() -> str:
+    """WTI futures and the candidates against no-change on the origins where futures were published."""
+    f, g = T / "price_futures.csv", T / "price_deep_futures.csv"
+    if not f.exists() or not g.exists():
+        return ""
+    nl = chr(10)
+    d = pd.concat([pd.read_csv(f), pd.read_csv(g)])
+    d = _price_cells(d.drop_duplicates(subset=["asset", "model", "h"]))
+    cols = {}
+    for cell in ("WTI 22d", "WTI 66d"):
+        x = d[d["cell"] == cell].set_index("model")
+        cols[f"{cell} ratio"] = x["mse_ratio"].round(3)
+        cols[f"{cell} p"] = x["p_hln"].round(3)
+    t = pd.DataFrame(cols).reindex(["futures", *PRICE_MODELS])
+    t.index.name = "model"
+    title = (
+        "**WTI futures against no-change on common origins up to 2024-04 (squared error ratio,"
+        " one-sided p)**"
+    )
+    return title + nl + nl + md(t) + nl
 
 
 def main():
@@ -600,6 +712,28 @@ def main():
     parts.append(assistant_v2_summary())
     parts.append(replication_summary())
     parts.append(holdout_summary())
+    fixed = "Re-run with the defect fixed: "
+    parts.append(window_summary("window_robustness_fixed.csv", fixed))
+    parts.append(dl_addendum_summary("dl_addendum_cleancomp.csv", fixed + "deep-learning addendum"))
+    parts.append(dl_addendum_summary("dl_arch_cleancomp.csv", fixed + "tuned architectures"))
+    parts.append(
+        pooled_summary(
+            "dl_pooled_cleancomp.csv",
+            fixed
+            + "pooled nets (the one Holm-significant cell reflects a weaker per-asset reference, "
+            "not a gain over the headline; ADR 0004)",
+        )
+    )
+    f = T / "vol_residual_brent_22d_cleancomp.csv"
+    if f.exists():
+        d = pd.read_csv(f, index_col=0).drop(columns=["n"]).round(4)
+        parts.append(
+            f"**{fixed}residual models on the HAR + OVX anchor (Brent, 22 days)**\n\n{md(d)}\n"
+        )
+    parts.append(price_point_summary())
+    parts.append(price_window_summary())
+    parts.append(price_density_summary())
+    parts.append(price_futures_summary())
     (T / "SUMMARY.md").write_text("\n".join(x for x in parts if x), encoding="utf-8")
     print("wrote", T / "SUMMARY.md")
 
