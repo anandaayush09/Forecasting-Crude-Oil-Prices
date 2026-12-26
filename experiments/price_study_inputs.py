@@ -51,9 +51,13 @@ def fit_cell(panel, asset: str, h: int, block: str) -> bool:
         return False
     sample = NEWS_SAMPLE if block == "news" else {}
     index = clean_prices(panel, asset)[1].index
+    extra = block_features(block, index)
     if block == "news":
+        # The news columns start a few days late, and the base has to train on the same rows.
+        first = max(pd.Timestamp(sample["train_start"]), extra.dropna().index[0])
+        sample = {**sample, "train_start": first}
         price_study(panel, asset, h, **sample).to_csv(PRED / f"{asset}_{h}d_news_base.csv")
-    price_study(panel, asset, h, extra=block_features(block, index), **sample).to_csv(path)
+    price_study(panel, asset, h, extra=extra, **sample).to_csv(path)
     return True
 
 

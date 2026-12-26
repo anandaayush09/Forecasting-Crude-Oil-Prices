@@ -1,5 +1,8 @@
 """Protocol v4 inputs: only what was public at an origin may reach it."""
 
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -14,6 +17,9 @@ from oilfc.features.inputs_v4 import (
     news_features,
     weekly_features,
 )
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
+import price_study_inputs as study  # noqa: E402
 
 
 def _obs(date, start, end, value):
@@ -105,6 +111,19 @@ def test_a_news_download_stopped_by_the_rate_limit_resumes(tmp_path, monkeypatch
     s = data.fetch_gdelt("timelinetone")
     assert asked == list(range(2018, 2026))  # 2017 came from the saved file
     assert s.index[0] == pd.Timestamp("2017-01-01") and s.index.is_monotonic_increasing
+
+
+def test_the_news_base_trains_on_the_same_rows_as_the_news_model(tmp_path, monkeypatch):
+    panel = _panel(1500)
+    index = clean_prices(panel, "brent")[1].index
+    late = pd.DataFrame({"news_tone": np.arange(len(index), dtype=float)}, index=index)
+    late.iloc[:40] = np.nan  # the block has no values for the first training rows
+    monkeypatch.setattr(study, "PRED", tmp_path)
+    monkeypatch.setattr(study, "NEWS_SAMPLE", {"train_start": index[0], "test_start": index[900]})
+    monkeypatch.setattr(study, "block_features", lambda block, idx: late)
+    study.fit_cell(panel, "brent", 5, "news")
+    news, base = (study.read(tmp_path / f"brent_5d_{n}.csv") for n in ("news", "news_base"))
+    pd.testing.assert_series_equal(news["drift"], base["drift"])
 
 
 def test_training_can_be_cut_at_a_start_date_and_extra_columns_enter_the_rows():
