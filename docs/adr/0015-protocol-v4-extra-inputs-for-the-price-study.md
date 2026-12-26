@@ -29,3 +29,8 @@ In the v3 price study no model beat the last close. v3 left three inputs out: re
 
 - The weekly files are current versions, not real-time vintages.
 - News history is short, so the news comparison has its own, later sample and little power.
+
+## After the freeze (2026-12-26)
+
+- GDELT returned daily values from 2017-01-01, so the start in `history_from` holds. It has no value on 21 days (eight of them in June 2025); the last known value is used.
+- The first news run trained the base on four more rows than the news model, against the plan. The code was fixed before any news result was committed. The news forecasts did not change.
