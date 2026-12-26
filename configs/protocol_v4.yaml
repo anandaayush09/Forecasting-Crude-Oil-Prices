@@ -1,4 +1,5 @@
-# PROTOCOL v4, PROPOSED (ADR 0015). Nothing in it has been run. It is frozen only when accepted.
+# PROTOCOL v4, accepted by Aayush 2026-12-26 with ADR 0015, before anything in it was run.
+# Frozen by the tag `protocol-v4-frozen`, set once the series ids and the news start date are recorded.
 #
 # v4 changes nothing in v1, v2 or v3. It adds one exploratory question to the price study: do three free
 # inputs that v3 left out lower the error against no-change? It is written after the v3 results were seen,
@@ -6,7 +7,7 @@
 
 version: 4
 revised: 2026-12-26
-status: proposed
+status: accepted
 extends:
   - {file: protocol_v3.yaml, tag: protocol-v3-frozen}
 unchanged: [assets, horizons, test_start, targets_end_before, negative_price, loss, price_inference, shrinkage, live_tracks]

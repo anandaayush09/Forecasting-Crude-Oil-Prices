@@ -1,6 +1,6 @@
 # 0015. Protocol v4: three free inputs for the price study
 
-- Status: **proposed.** Nothing described here has been run.
+- Status: **accepted by Aayush on 2026-12-26.** Nothing described here had been run at acceptance.
 - Date: 2026-12-26
 
 ## Context
