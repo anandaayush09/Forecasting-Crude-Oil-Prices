@@ -639,23 +639,23 @@ Sample A: no futures, test 2012-01 to 2025-06. Sample B: futures included, test 
 
 | cell | expanding gain % | expanding p | rolling_1000 gain % | rolling_1000 p | rolling_504 gain % | rolling_504 p | rolling_252 gain % | rolling_252 p |
 |---|---|---|---|---|---|---|---|---|
-| BRENT 5d | 15.0 | 0.001 | 15.5 | 0.006 | 13.0 | 0.041 | 0.8 | 0.918 |
-| BRENT 22d | 19.7 | 0.019 | 23.1 | 0.01 | 39.3 | 0.181 | 19.2 | 0.369 |
+| BRENT 5d | 15.0 | 0.001 | 15.5 | 0.006 | 12.9 | 0.041 | 0.8 | 0.918 |
+| BRENT 22d | 19.7 | 0.019 | 23.1 | 0.01 | 39.2 | 0.181 | 19.2 | 0.369 |
 | BRENT 66d | -1.8 | 0.78 | 8.9 | 0.236 | 13.1 | 0.151 | 36.0 | 0.278 |
 | WTI 5d | 17.9 | 0.001 | 22.9 | 0.003 | 24.5 | 0.009 | 20.1 | 0.088 |
-| WTI 22d | 24.6 | 0.041 | 35.3 | 0.079 | 43.5 | 0.19 | 38.9 | 0.255 |
-| WTI 66d | 4.1 | 0.26 | 19.8 | 0.287 | 1.2 | 0.555 | 0.8 |  |
+| WTI 22d | 24.6 | 0.041 | 35.3 | 0.079 | 43.3 | 0.189 | 38.9 | 0.255 |
+| WTI 66d | 4.1 | 0.26 | 19.8 | 0.287 | 1.2 | 0.548 | 0.8 |  |
 
 **Re-run with the defect fixed: HAR + OVX(t-1) against HAR by estimation window, and whether the 90% MCS of the four HAR variants drops HAR**
 
 | cell | expanding gain % | expanding p | expanding HAR out of MCS | rolling_1000 gain % | rolling_1000 p | rolling_1000 HAR out of MCS | rolling_504 gain % | rolling_504 p | rolling_504 HAR out of MCS | rolling_252 gain % | rolling_252 p | rolling_252 HAR out of MCS |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| BRENT 5d | 12.0 | 0.0 | True | 13.4 | 0.018 | True | 13.5 | 0.032 | True | 6.3 | 0.081 | False |
-| BRENT 22d | 17.5 | 0.016 | True | 18.3 | 0.012 | True | 27.6 | 0.13 | True | -20.1 | 0.499 | False |
+| BRENT 5d | 12.0 | 0.0 | True | 13.4 | 0.018 | True | 13.4 | 0.032 | True | 6.3 | 0.081 | False |
+| BRENT 22d | 17.5 | 0.016 | True | 18.3 | 0.012 | True | 27.5 | 0.13 | True | -20.1 | 0.499 | False |
 | BRENT 66d | -4.8 | 0.607 | False | 10.0 | 0.304 | False | 21.0 | 0.249 | False | 3.8 | 0.599 | False |
 | WTI 5d | 13.2 | 0.001 | True | 18.7 | 0.005 | True | 20.3 | 0.014 | True | 25.2 | 0.028 | True |
-| WTI 22d | 19.6 | 0.054 | True | 28.8 | 0.107 | False | 34.8 | 0.192 | False | 35.9 | 0.252 | False |
-| WTI 66d | 1.7 | 0.657 | False | 15.9 | 0.343 | False | 11.3 | 0.419 | False | -8.9 | 0.217 | False |
+| WTI 22d | 19.6 | 0.054 | True | 28.8 | 0.107 | False | 34.7 | 0.192 | False | 35.9 | 0.252 | False |
+| WTI 66d | 1.7 | 0.657 | False | 15.9 | 0.343 | False | 11.2 | 0.418 | False | -8.9 | 0.217 | False |
 
 **Re-run with the defect fixed: Headline against its five comparators: tests significant by window**
 
@@ -663,8 +663,8 @@ Sample A: no futures, test 2012-01 to 2025-06. Sample B: futures included, test 
 |---|---|---|
 | expanding | 21 | 14 |
 | rolling_1000 | 9 | 1 |
-| rolling_504 | 7 | 0 |
-| rolling_252 | 2 | 1 |
+| rolling_504 | 6 | 0 |
+| rolling_252 | 0 | 0 |
 
 **Re-run with the defect fixed: deep-learning addendum: QLIKE gain over the headline benchmark (> 0: better), Holm p over 36 tests, SPA p per cell**
 
