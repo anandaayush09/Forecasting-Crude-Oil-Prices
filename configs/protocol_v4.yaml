@@ -1,0 +1,49 @@
+# PROTOCOL v4, PROPOSED (ADR 0015). Nothing in it has been run. It is frozen only when accepted.
+#
+# v4 changes nothing in v1, v2 or v3. It adds one exploratory question to the price study: do three free
+# inputs that v3 left out lower the error against no-change? It is written after the v3 results were seen,
+# so nothing here can replace or rescue the v3 claim.
+
+version: 4
+revised: 2026-12-26
+status: proposed
+extends:
+  - {file: protocol_v3.yaml, tag: protocol-v3-frozen}
+unchanged: [assets, horizons, test_start, targets_end_before, negative_price, loss, price_inference, shrinkage, live_tracks]
+
+input_study:
+  status: exploratory_development_only
+  models: [ridge, lgbm, ridge_lgbm_mean]     # no deep models; the system is the mean of the two
+  base: the v3 price features
+  blocks:                                    # each added to the base on its own
+    macro:
+      source: ALFRED (needs a free FRED API key)
+      series: [INDPRO, PAYEMS, CPIAUCSL]     # US industrial production, payrolls, consumer prices
+      feature: monthly log change, both months taken from the vintage of the first release
+      usable_from: the business day after the release date
+    weekly:
+      source: EIA historical files (no key)
+      series: [gasoline_stocks, distillate_stocks, refinery_utilisation, crude_production, crude_net_imports, cushing_stocks]
+      series_ids: confirmed_and_recorded_before_freeze
+      feature: four-week change (log change for stocks, production and imports)
+      vintage: latest, with a 6 day lag, as crude_stocks in v3
+      not_included: rig_counts               # no plain download
+    news:
+      source: GDELT DOC 2.0 timeline (no key)
+      query: '"crude oil" OR OPEC'
+      feature: [five_day_mean_tone, log_five_day_mean_volume_share]
+      usable_from: the day after the date of the articles
+      history_from: 2017-01-01               # start of the source, to be confirmed before freeze
+      not_included: [article_text, language_model_scores]
+  comparison:
+    macro_and_weekly: "same origins as v3"
+    news: "training rows from 2017-01-01 and origins from 2021-07-01, for the base and the news model alike"
+    news_long_horizons: "66 and 130 days are reported without a significance claim: too few separate windows"
+  tests:
+    main: "base plus block against no_change, one-sided fixed-m DM; macro and weekly 2 assets x 5 horizons each, news 2 assets x 3 horizons"
+    family: "Holm over all 26 main tests"
+    also_reported: "base plus block against base on the same origins (what the block adds), no claim"
+    alpha: 0.05
+  success: "lower MSE than no_change and Holm-adjusted p below 0.05, and lower MSE than the base. A null is reported as it comes."
+  audit_trigger: "as v3; a pass is a candidate for a live track, not a confirmed result"
+  trial_ledger: results/tables/trial_ledger.csv
