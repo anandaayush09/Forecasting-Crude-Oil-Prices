@@ -18,6 +18,7 @@ import pytest
 
 from oilfc.eval.targets import past_realized_vol
 from oilfc.features.exog import exogenous_features, fx_features
+from oilfc.features.inputs_v4 import macro_features, news_features, weekly_features
 from oilfc.features.intraday_vol import intraday_vol_design
 from oilfc.features.pooled import POOL_CHANNELS, pooled_channels
 from oilfc.features.price import price_features
@@ -60,6 +61,19 @@ def _corrupt_future(panel, r, cut):
     return p, rr
 
 
+def _monthly_vintages(daily):
+    """One release per month, 40 days after the month starts, never revised."""
+    v = daily.resample("MS").last()
+    return pd.DataFrame(
+        {
+            "date": v.index,
+            "realtime_start": v.index + pd.Timedelta(days=40),
+            "realtime_end": pd.Timestamp("2200-12-31"),
+            "value": v.to_numpy(),
+        }
+    )
+
+
 FEATURES = {
     "past_realized_vol_5": lambda p, r: past_realized_vol(r, 5).to_frame(),
     "past_realized_vol_22": lambda p, r: past_realized_vol(r, 22).to_frame(),
@@ -95,6 +109,13 @@ FEATURES = {
     "daily_channels_lag1": lambda p, r: daily_channels(p, r, ovx_lag=1),
     "dl_channels": lambda p, r: dl_channels(p, r),
     "price_features": lambda p, r: price_features(p.assign(t10y2y=p["vix"] / 100), r),
+    "weekly_features": lambda p, r: weekly_features(
+        {"gasoline_stocks": p["crude_stocks"].resample("W-FRI").last()}, p.index
+    ),
+    "macro_features": lambda p, r: macro_features(
+        {"INDPRO": _monthly_vintages(p["crude_stocks"])}, p.index
+    ),
+    "news_features": lambda p, r: news_features(p["gpr_daily"], p["epu_daily"], p.index),
     "pooled_channels_with_iv": lambda p, r: pooled_channels(r, p["ovx"], p["vix"], "a", ["a", "b"]),
     "pooled_channels_without_iv": lambda p, r: pooled_channels(r, None, p["vix"], "b", ["a", "b"]),
     "pooled_window": lambda p, r: lag_window(

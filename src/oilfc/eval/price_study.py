@@ -47,6 +47,8 @@ def price_study(
     test_start="2012-01-01",
     holdout_start="2025-07-01",
     window: int | None = None,
+    extra: pd.DataFrame | None = None,
+    train_start=None,
 ) -> pd.DataFrame:
     """Backtest of the price study for one asset and horizon (trading days).
 
@@ -59,10 +61,15 @@ def price_study(
     window: None for the expanding window. A number keeps only the last `window` such rows at each refit; the
     last quarter of them chooses the shrinkage weights and the rest, less h purged rows, fits, with no
     500-row minimum.
+
+    extra: more feature columns indexed by origin date (protocol v4), already limited to what was public at
+    each date. train_start: the first row any fit may use, for an input with a short history.
     """
     panel = development_only(panel, holdout_start)
     price, returns = clean_prices(panel, asset)
     X = price_features(panel, returns)
+    if extra is not None:
+        X = X.join(extra).replace([np.inf, -np.inf], np.nan)
     y = np.log(price.shift(-h) / price).to_numpy()
     values = price.to_numpy()
     complete = X.notna().all(axis=1).to_numpy()
@@ -77,6 +84,8 @@ def price_study(
         in_month = np.flatnonzero(origin_ok & (month == m))
         cut = int(np.argmax(month == m))
         rows = np.flatnonzero(complete[: max(cut - h, 0)])
+        if train_start is not None:
+            rows = rows[X.index[rows] >= pd.Timestamp(train_start)]
         if window:
             if len(rows) < window:
                 continue

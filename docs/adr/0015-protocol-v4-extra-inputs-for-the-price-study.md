@@ -19,6 +19,12 @@ In the v3 price study no model beat the last close. v3 left three inputs out: re
 - **First releases for macro data.** A revised series contains information that did not exist at the forecast date.
 - **News from tone and volume only.** Article text would need downloaded language models, and a model trained on later text can know the outcome.
 
+## Recorded before the freeze
+
+- The six weekly series ids were confirmed against EIA.
+- Crude net imports are negative in some weeks, so they enter as a four-week difference, not a log change.
+- GDELT refused requests from the development machine (rate limit), so its start date is not yet confirmed.
+
 ## Limits
 
 - The weekly files are current versions, not real-time vintages.
