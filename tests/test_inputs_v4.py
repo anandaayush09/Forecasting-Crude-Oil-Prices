@@ -2,8 +2,10 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 from test_live_price import _panel
 
+from oilfc.data import inputs_v4 as data
 from oilfc.data.inputs_v4 import parse_gdelt_timeline, parse_vintages
 from oilfc.eval.price_study import clean_prices, price_study
 from oilfc.features.inputs_v4 import (
@@ -74,6 +76,35 @@ def test_news_of_a_day_is_used_from_the_next_day():
 def test_the_timeline_parser_reads_dates_and_values():
     s = parse_gdelt_timeline("\ufeffDate,Series,Value\n2017-01-02,Tone,-1.5\n2017-01-01,Tone,0.5\n")
     assert list(s) == [0.5, -1.5]
+
+
+def test_a_news_download_stopped_by_the_rate_limit_resumes(tmp_path, monkeypatch):
+    class Reply:
+        def __init__(self, status, text=""):
+            self.ok, self.status_code, self.text = status == 200, status, text
+
+    asked, refuse = [], {2018}
+
+    def get(url, params, timeout):
+        year = int(params["startdatetime"][:4])
+        asked.append(year)
+        if year in refuse:
+            return Reply(429)
+        days = pd.date_range(f"{year}-01-01", f"{year}-12-31")
+        return Reply(200, "Date,Series,Value\n" + "".join(f"{d.date()},Tone,1.0\n" for d in days))
+
+    monkeypatch.setattr(data, "RAW", tmp_path)
+    monkeypatch.setattr(data.requests, "get", get)
+    monkeypatch.setattr(data.time, "sleep", lambda seconds: None)
+    with pytest.raises(RuntimeError, match="2018: HTTP 429"):
+        data.fetch_gdelt("timelinetone", retries=3)
+    assert asked == [2017, 2018, 2018, 2018]
+
+    asked.clear()
+    refuse.clear()
+    s = data.fetch_gdelt("timelinetone")
+    assert asked == list(range(2018, 2026))  # 2017 came from the saved file
+    assert s.index[0] == pd.Timestamp("2017-01-01") and s.index.is_monotonic_increasing
 
 
 def test_training_can_be_cut_at_a_start_date_and_extra_columns_enter_the_rows():

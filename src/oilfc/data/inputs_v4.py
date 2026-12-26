@@ -78,24 +78,53 @@ def parse_gdelt_timeline(text: str) -> pd.Series:
     return s.sort_index()
 
 
-def fetch_gdelt(mode: str, pause: float = 10.0, timeout: int = 120) -> pd.Series:
-    """One timeline (`timelinetone` or `timelinevol`), a calendar year per request."""
+def _request_timeline(mode: str, year: int, pause: float, retries: int, timeout: int) -> str:
+    params = {
+        "query": f"({GDELT_QUERY})",
+        "mode": mode,
+        "format": "csv",
+        "startdatetime": f"{year}0101000000",
+        "enddatetime": f"{year}1231235959",
+    }
+    for attempt in range(retries):
+        time.sleep(
+            pause * 2**attempt
+        )  # at most one request every 5 seconds, longer after a refusal
+        r = requests.get(GDELT_API, params=params, timeout=timeout)
+        if r.ok:
+            return r.text
+        if r.status_code != 429:
+            break
+        print(f"GDELT {mode} {year}: rate limited, attempt {attempt + 1} of {retries}", flush=True)
+    raise RuntimeError(f"GDELT {mode} {year}: HTTP {r.status_code}")
+
+
+def fetch_gdelt(mode: str, pause: float = 10.0, retries: int = 6, timeout: int = 120) -> pd.Series:
+    """One timeline (`timelinetone` or `timelinevol`), a calendar year per request.
+
+    Each year is saved as soon as it arrives, so a run stopped by the rate limit resumes where it left off.
+    """
+    RAW.mkdir(parents=True, exist_ok=True)
     parts = []
     for year in range(GDELT_START, 2026):
-        time.sleep(pause)  # the service asks for at most one request every 5 seconds
-        params = {
-            "query": f"({GDELT_QUERY})",
-            "mode": mode,
-            "format": "csv",
-            "startdatetime": f"{year}0101000000",
-            "enddatetime": f"{year}1231235959",
-        }
-        r = requests.get(GDELT_API, params=params, timeout=timeout)
-        if not r.ok:
-            raise RuntimeError(f"GDELT {mode} {year}: HTTP {r.status_code}")
-        s = parse_gdelt_timeline(r.text)
-        if s.index.to_series().diff().median() != pd.Timedelta(days=1):
-            raise RuntimeError(f"GDELT {mode} {year}: the timeline is not daily")
+        cache = RAW / f"v4_gdelt_{mode}_{year}.csv"
+        cached = cache.exists()
+        text = (
+            cache.read_text(encoding="utf-8")
+            if cached
+            else _request_timeline(mode, year, pause, retries, timeout)
+        )
+        if not text.lstrip("\ufeff").startswith("Date,"):
+            raise RuntimeError(f"GDELT {mode} {year}: not a timeline: {text[:200]}")
+        s = parse_gdelt_timeline(text)
+        daily = len(s) >= 300 and s.index.to_series().diff().median() == pd.Timedelta(days=1)
+        if not (daily and (s.index.year == year).all()):
+            raise RuntimeError(
+                f"GDELT {mode} {year}: expected daily values for that year, got {len(s)} rows"
+            )
+        if not cached:
+            cache.write_text(text, encoding="utf-8")
+            print(f"GDELT {mode} {year}: saved", flush=True)
         parts.append(s)
     return pd.concat(parts)
 
