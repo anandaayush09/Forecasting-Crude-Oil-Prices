@@ -1,0 +1,30 @@
+{
+  "args": {
+    "asset": "brent",
+    "h": 5,
+    "device": "auto",
+    "refit_months": 1,
+    "residual_every": 12,
+    "seeds": 5,
+    "epochs": 80,
+    "seq_len": 64,
+    "test_start": "2012-01-01",
+    "holdout_start": "2025-07-01",
+    "panel": "/kaggle/working/proj/data/processed/panel_daily.parquet",
+    "out": "/kaggle/working/results_clean_vol_residual_seq",
+    "smoke": false,
+    "clean_composition": true,
+    "models": "mlp_seq"
+  },
+  "device": "cuda",
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "epochs": 80,
+  "n_refits": 162,
+  "transformer_vs_mlp_qlike_dm_p": NaN
+}

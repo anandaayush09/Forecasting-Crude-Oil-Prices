@@ -6,7 +6,9 @@ The deep-model pipeline refits yearly (the anchor too), the benchmark ladder mon
 the saved Kaggle predictions (results/kaggle_residual/vol_residual_seq_predictions_*.csv) and the monthly
 HAR + OVX and leverage HAR + OVX forecasts on exactly the same origins. For the HAR + OVX benchmark it
 also scores each residual model's saved correction added to the benchmark itself (`*_on_benchmark_anchor`). results_folder
-defaults to kaggle_residual (yearly anchor); pass kaggle_residual_monthly for the monthly-anchor rerun.
+defaults to kaggle_residual (yearly anchor); pass kaggle_residual_monthly for the monthly-anchor rerun, or
+kaggle_residual_cleancomp for the clean-composition rerun. That run saved one file per model, each with its
+own shifted anchor (rows anchor_of_<model>), and all models are scored on their common origins.
 Writes results/tables/residual_vs_monthly_benchmarks.csv (or ..._<folder>.csv for another folder).
 """
 
@@ -33,6 +35,26 @@ HOLDOUT_START = yaml.safe_load((ROOT / "configs" / "protocol.yaml").read_text())
 HAR = ["log_rv_5", "log_rv_22", "log_rv_63"]
 LEV = ["neg_ret_1", "neg_ret_5", "neg_ret_22"]
 RUNS = (("brent", 5), ("brent", 22), ("wti", 22))
+MODELS = ("ridge_window", "mlp_seq", "transformer_seq")
+ANCHOR = "anchor_har_ovx_bc"
+
+
+def load_predictions(folder: Path, asset: str, h: int) -> list[tuple[list[str], str, pd.DataFrame]]:
+    """Saved forecasts as (models, label of their anchor row, frame indexed by origin date).
+
+    One group for a file holding every model, or one group per model for per-model files, which are
+    cut to the origins all of them share.
+    """
+    stem = f"vol_residual_seq_predictions_{asset}_{h}d"
+    read = lambda name: pd.read_csv(folder / name, index_col=0, parse_dates=True)  # noqa: E731
+    if (folder / f"{stem}.csv").exists():
+        pred = read(f"{stem}.csv")
+        return [(list(MODELS[::-1]), ANCHOR, pred)]  # row order of the committed tables
+    pieces = {m: read(f"{stem}_cleancomp_m-{m}.csv") for m in MODELS}
+    common = pieces[MODELS[0]].index
+    for p in pieces.values():
+        common = common.intersection(p.index)
+    return [([m], f"anchor_of_{m}", p.loc[common]) for m, p in pieces.items()]
 
 
 def main(folder="kaggle_residual"):
@@ -40,8 +62,7 @@ def main(folder="kaggle_residual"):
     panel.index = pd.to_datetime(panel.index)
     rows = []
     for asset, h in RUNS:
-        f = ROOT / "results" / folder / f"vol_residual_seq_predictions_{asset}_{h}d.csv"
-        pred = pd.read_csv(f, index_col=0, parse_dates=True)
+        groups = load_predictions(ROOT / "results" / folder, asset, h)
         price = panel[f"{asset}_spot"]
         price = price.where(price > 0).dropna()
         r = development_only(np.log(price).diff().dropna(), HOLDOUT_START)
@@ -58,31 +79,22 @@ def main(folder="kaggle_residual"):
             b = np.exp(forecast_log_linear(X, y, splits, cols, variance_correction=True)).rename(
                 "bench"
             )
-            d = pd.concat([pred, b], axis=1, join="inner").dropna()
-            q = {
-                m: qlike(d["y"], d[m])
-                for m in ("transformer_seq", "mlp_seq", "ridge_window", "anchor_har_ovx_bc")
-            }
-            qb = qlike(d["y"], d["bench"])
-            for m, qm in q.items():
-                rows.append({
-                    "asset": asset, "horizon": h, "n": len(d), "benchmark": name, "model": m,
-                    "qlike_model": qm.mean(), "qlike_benchmark": qb.mean(),
-                    "gain_vs_benchmark_pct": 100 * (1 - qm.mean() / qb.mean()),
-                    "dm_p": dm_hln(qb, qm, h)[1],
-                })  # fmt: skip
-            if name == "har_ovx_bc_monthly":
-                # the saved correction (log forecast minus log anchor) added to the monthly benchmark
-                # itself, so the anchor's calibration is the benchmark's own (not the pipeline's)
-                for m in ("transformer_seq", "mlp_seq", "ridge_window"):
-                    moved = np.exp(
-                        np.log(d["bench"]) + np.log(d[m]) - np.log(d["anchor_har_ovx_bc"])
-                    )
-                    qm = qlike(d["y"], moved)
+            for models, anchor_label, pred in groups:
+                d = pd.concat([pred, b], axis=1, join="inner").dropna()
+                scored = {m: d[m] for m in models} | {anchor_label: d[ANCHOR]}
+                if name == "har_ovx_bc_monthly":
+                    # the saved correction (log forecast minus log anchor) added to the monthly benchmark
+                    # itself, so the anchor's calibration is the benchmark's own (not the pipeline's)
+                    for m in models:
+                        scored[f"{m}_on_benchmark_anchor"] = np.exp(
+                            np.log(d["bench"]) + np.log(d[m]) - np.log(d[ANCHOR])
+                        )
+                qb = qlike(d["y"], d["bench"])
+                for label, forecast in scored.items():
+                    qm = qlike(d["y"], forecast)
                     rows.append({
-                        "asset": asset, "horizon": h, "n": len(d), "benchmark": name,
-                        "model": f"{m}_on_benchmark_anchor", "qlike_model": qm.mean(),
-                        "qlike_benchmark": qb.mean(),
+                        "asset": asset, "horizon": h, "n": len(d), "benchmark": name, "model": label,
+                        "qlike_model": qm.mean(), "qlike_benchmark": qb.mean(),
                         "gain_vs_benchmark_pct": 100 * (1 - qm.mean() / qb.mean()),
                         "dm_p": dm_hln(qb, qm, h)[1],
                     })  # fmt: skip
