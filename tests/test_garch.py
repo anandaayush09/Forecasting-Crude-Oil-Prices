@@ -122,6 +122,9 @@ def test_fit_is_degenerate_flags_no_arch_effect_unit_root_and_failed_optimiser()
     gjr = pd.Series({"alpha[1]": 0.03, "beta[1]": 0.93, "gamma[1]": 0.04})  # persistence 0.98
     assert not fit_is_degenerate(gjr, converged=True)
     assert fit_is_degenerate(gjr.where(gjr.index != "gamma[1]", 0.2), converged=True)  # 1.06
+    falls_only = pd.Series({"alpha[1]": 0.0, "gamma[1]": 0.2, "beta[1]": 0.85})
+    assert not fit_is_degenerate(falls_only, converged=True)
+    assert fit_is_degenerate(falls_only.where(falls_only.index != "gamma[1]", 0.0), converged=True)
 
 
 def test_robust_fit_changes_nothing_when_every_fit_is_valid():

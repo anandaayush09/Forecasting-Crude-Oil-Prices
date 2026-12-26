@@ -12,7 +12,7 @@ from oilfc.eval.targets import TRADING_DAYS
 
 KINDS = {"garch": 0, "gjr": 1}  # the `o` (asymmetry) order
 MIN_ARCH_EFFECT = (
-    1e-4  # an alpha[1] below this means the fit found no ARCH effect (a boundary solution)
+    1e-4  # alpha + gamma / 2 below this means the fit found no ARCH effect (a boundary solution)
 )
 MAX_PERSISTENCE = (
     0.9999  # alpha + beta (+ gamma / 2) at or above this is a unit-root boundary solution
@@ -26,9 +26,13 @@ def fit_is_degenerate(params: pd.Series, converged: bool) -> bool:
     Short rolling windows often return alpha = 0 with beta near 0.998 (a variance that only decays), so
     the filtered volatility forecast collapses to a few hundredths of a percent a year and the QLIKE
     loss explodes (B-013). Expanding windows from 1987 never do this.
+
+    The ARCH effect of GJR-GARCH is alpha + gamma / 2: a fit with alpha = 0 that reacts only to falls
+    (gamma > 0) is valid.
     """
-    persistence = params["alpha[1]"] + params["beta[1]"] + 0.5 * params.get("gamma[1]", 0.0)
-    return (not converged) or params["alpha[1]"] < MIN_ARCH_EFFECT or persistence >= MAX_PERSISTENCE
+    arch_effect = params["alpha[1]"] + 0.5 * params.get("gamma[1]", 0.0)
+    persistence = arch_effect + params["beta[1]"]
+    return (not converged) or arch_effect < MIN_ARCH_EFFECT or persistence >= MAX_PERSISTENCE
 
 
 def garch_forecast(
