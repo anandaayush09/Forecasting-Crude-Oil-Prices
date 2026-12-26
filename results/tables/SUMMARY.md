@@ -786,3 +786,18 @@ Sample A: no futures, test 2012-01 to 2025-06. Sample B: futures included, test 
 | WTI 22d | 3312 | 1.016 | 1.026 | 1.015 | 0.955 | 1.0 | 1.011 | 0.882 |
 | WTI 66d | 3248 | 1.07 | 1.075 | 1.054 | 0.898 | 1.0 | 1.022 | 0.79 |
 | WTI 130d | 3061 | 1.132 | 0.976 | 1.021 | 0.807 | 1.0 | 0.986 | 0.195 |
+
+**Price study with the macro inputs (protocol v4, exploratory): squared price error as a ratio to no-change, one-sided p for ridge_lgbm_mean, and its error against the same models without the block**
+
+| cell | n | ridge | lgbm | ridge_lgbm_mean | p | Holm p (26 tests) | ratio to v3 features | p (block adds) |
+|---|---|---|---|---|---|---|---|---|
+| BRENT 1d | 3417 | 1.043 | 1.004 | 1.009 | 0.892 | 1.0 | 1.005 | 0.732 |
+| BRENT 5d | 3413 | 1.02 | 1.003 | 1.0 | 0.529 | 1.0 | 0.988 | 0.108 |
+| BRENT 22d | 3396 | 1.042 | 1.021 | 1.01 | 0.94 | 1.0 | 0.983 | 0.183 |
+| BRENT 66d | 3352 | 1.011 | 1.075 | 1.026 | 0.866 | 1.0 | 1.0 | 0.496 |
+| BRENT 130d | 3187 | 1.045 | 0.967 | 0.958 | 0.257 | 1.0 | 0.94 | 0.1 |
+| WTI 1d | 3333 | 1.0 | 1.001 | 1.0 | 0.481 | 1.0 | 0.998 | 0.067 |
+| WTI 5d | 3329 | 0.999 | 1.005 | 1.001 | 0.737 | 1.0 | 0.996 | 0.038 |
+| WTI 22d | 3312 | 1.003 | 1.021 | 1.009 | 0.929 | 1.0 | 1.005 | 0.834 |
+| WTI 66d | 3248 | 1.011 | 1.051 | 1.017 | 0.789 | 1.0 | 0.986 | 0.401 |
+| WTI 130d | 3061 | 1.031 | 0.96 | 0.955 | 0.194 | 1.0 | 0.921 | 0.051 |
