@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pandas as pd
 import requests
+from dotenv import load_dotenv
 
 from .eia import fetch_eia
 
@@ -126,6 +127,7 @@ def available(block: str) -> bool:
 
 
 if __name__ == "__main__":
+    load_dotenv(RAW.parents[1] / ".env")
     ap = argparse.ArgumentParser()
     ap.add_argument("blocks", nargs="+", choices=["weekly", "macro", "news"])
     for block in ap.parse_args().blocks:
