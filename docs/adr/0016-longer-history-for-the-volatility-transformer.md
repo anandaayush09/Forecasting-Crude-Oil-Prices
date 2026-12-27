@@ -5,7 +5,7 @@
 
 ## Context
 
-No deep-learning correction has improved on the headline volatility model, `lhar_ovx_bc_lag1` (ADR 0004, ADR 0007). One explanation not yet tested is too little data: OVX starts in May 2007, so those nets saw about 1,150 training days at the first test origin. Brent and WTI spot prices start in May 1987, which adds about 4,100 days for Brent and 3,500 for WTI. Stage B of ADR 0004 added years before 2007 from other series, not from crude oil itself, and no net has been run as a forecaster of its own.
+No deep-learning correction has improved on the headline volatility model, `lhar_ovx_bc_lag1` (ADR 0004, ADR 0007). One explanation not yet tested is too little data: OVX starts in May 2007, so those nets saw about 1,150 training days at the first test origin. Brent and WTI spot prices start in May 1987, which adds about 4,100 days for Brent and 3,500 for WTI. Stage B of ADR 0004 added years before 2007 from other series, not from crude oil itself, and no net has been run as a volatility forecaster of its own.
 
 This note fixes the design before any fit. It concerns development data only (test origins 2012-01 to 2025-06). The holdout is not evaluated.
 

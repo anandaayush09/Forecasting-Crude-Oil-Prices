@@ -17,6 +17,37 @@ from oilfc.models.ml.residual import ALPHAS, MIN_TRAIN_ROWS, _alpha_loss, _ols, 
 MIN_COMPANION_ROWS = 100  # a companion with fewer complete usable rows is left out of that fit
 
 
+class LongHistory:
+    """A sequence regressor for one series whose earlier rows have no implied volatility (ADR 0016).
+
+    model: a regressor with `fit`, `predict` and `val_fraction`, the share of the latest rows that it
+    holds out for early stopping. iv_missing_col: position of today's "no OVX" flag in X.
+    The share is applied to the rows that have OVX only, so a fit with the earlier rows holds out the
+    same rows as a fit without them.
+    remove_level: subtract from each group of rows (with and without OVX) the variance of its target.
+    y is then the residual of a log-volatility regression, and the net learns what the variance-corrected
+    regression misses; under QLIKE it would otherwise learn that correction a second time.
+    """
+
+    def __init__(self, model, iv_missing_col: int, remove_level: bool):
+        self.model, self.iv_missing_col, self.remove_level = model, iv_missing_col, remove_level
+
+    def fit(self, X: np.ndarray, y: np.ndarray) -> "LongHistory":
+        early = np.asarray(X)[:, self.iv_missing_col] > 0.5
+        y = np.array(y, dtype=float)
+        if self.remove_level:
+            for group in (early, ~early):
+                if group.any():
+                    y[group] -= np.var(y[group])
+        n_stop = max(int((~early).sum() * self.model.val_fraction), 1)
+        self.model.val_fraction = (n_stop + 0.5) / len(y)  # the half keeps int() at n_stop
+        self.model.fit(X, y)
+        return self
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        return self.model.predict(X)
+
+
 def _usable(table: pd.DataFrame, cols: list[str], before: pd.Timestamp) -> pd.DataFrame:
     """Complete rows of `table` whose target ended before `before`: the only rows a test block may use.
 

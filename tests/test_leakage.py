@@ -20,7 +20,7 @@ from oilfc.eval.targets import past_realized_vol
 from oilfc.features.exog import exogenous_features, fx_features
 from oilfc.features.inputs_v4 import macro_features, news_features, weekly_features
 from oilfc.features.intraday_vol import intraday_vol_design
-from oilfc.features.pooled import POOL_CHANNELS, pooled_channels
+from oilfc.features.pooled import POOL_CHANNELS, long_history_channels, pooled_channels
 from oilfc.features.price import price_features
 from oilfc.features.range_vol import range_vol_design
 from oilfc.features.ttm_input import ttm_input
@@ -118,6 +118,7 @@ FEATURES = {
     "news_features": lambda p, r: news_features(p["gpr_daily"], p["epu_daily"], p.index),
     "pooled_channels_with_iv": lambda p, r: pooled_channels(r, p["ovx"], p["vix"], "a", ["a", "b"]),
     "pooled_channels_without_iv": lambda p, r: pooled_channels(r, None, p["vix"], "b", ["a", "b"]),
+    "long_history_channels": lambda p, r: long_history_channels(p, r),
     "pooled_window": lambda p, r: lag_window(
         pooled_channels(r, p["ovx"], p["vix"], "a", ["a", "b"]),
         POOL_CHANNELS + ["is_a", "is_b"],
